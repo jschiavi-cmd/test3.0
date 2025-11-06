@@ -1,0 +1,58 @@
+{
+  "name": "bmwarehouse",
+  "version": "2.0.0",
+  "description": "BMWarehouse - Comprehensive Behavior Management System for Riley Upper Elementary",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test-local": "echo 'Opening BMWarehouse in browser...' && node server.js",
+    "firebase-deploy": "firebase deploy",
+    "firebase-init": "firebase init",
+    "firebase-login": "firebase login",
+    "setup": "npm install && echo 'Setup complete! Run npm start to begin.'"
+  },
+  "keywords": [
+    "education",
+    "behavior-management",
+    "school",
+    "firebase",
+    "student-tracking"
+  ],
+  "author": "Riley Upper Elementary Achievement Team",
+  "license": "PRIVATE",
+  "dependencies": {},
+  "devDependencies": {},
+  "engines": {
+    "node": ">=14.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "private"
+  },
+  "firebase": {
+    "projectId": "rileylps-35ac8",
+    "hosting": {
+      "public": ".",
+      "ignore": [
+        "firebase.json",
+        "**/.firebaserc",
+        "**/node_modules/**",
+        "**/.git/**",
+        "README.md",
+        "server.js",
+        "package*.json"
+      ],
+      "rewrites": [
+        {
+          "source": "/scripts/firebase-config.js",
+          "destination": "/firebase-config.js"
+        },
+        {
+          "source": "/styles/ui.css", 
+          "destination": "/ui.css"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+# Netlify Configuration for BMWarehouse
+# This replaces Firebase hosting configuration when deploying to Netlify
+
+[build]
+  publish = "."
+  command = "echo 'No build step required - static site'"
+
+# Path rewrites (equivalent to Firebase hosting rewrites)
+[[redirects]]
+  from = "/scripts/firebase-config.js"
+  to = "/firebase-config.js"
+  status = 200
+
+[[redirects]]
+  from = "/styles/ui.css"
+  to = "/ui.css"
+  status = 200
+
+# Ensure all routes that don't exist go to 404
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404
+
+# Cache control headers for JavaScript files
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+    X-Content-Type-Options = "nosniff"
+
+# Cache control headers for CSS files
+[[headers]]
+  for = "/*.css"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+    X-Content-Type-Options = "nosniff"
+
+# Cache control headers for HTML files
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    X-XSS-Protection = "1; mode=block"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+# Cache control headers for images
+[[headers]]
+  for = "/*.@(jpg|jpeg|gif|png|svg|ico)"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+# Security headers for all files
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    X-XSS-Protection = "1; mode=block"

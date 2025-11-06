@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BMWarehouse - Dashboard</title>
+  <link rel="stylesheet" href="/styles/ui.css">
+  <script type="importmap">
+  {"imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+  }}
+  </script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+      min-height: 100vh;
+    }
+    .hero-logo {
+      width: 120px;
+      height: 120px;
+      margin: 0 auto 24px;
+      background: linear-gradient(135deg, #00d4ff 0%, #00ffc8 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0a0e27;
+      font-size: 56px;
+      font-weight: bold;
+      box-shadow: 0 16px 48px rgba(0, 212, 255, 0.4);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" style="min-height:100vh;">
+    <div style="text-align:center; padding:60px 20px;">
+      <div class="hero-logo">
+        ðŸŽ¯
+      </div>
+      <div class="spinner"></div>
+      <p style="color: var(--text-dim); margin-top: 20px;">Loading your dashboard...</p>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { app, SCHOOL_ID } from '/scripts/firebase-config.js';
+    import { getAuth, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, doc, getDoc, collection, getDocs, query, where } from 'firebase/firestore';
+    
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+      
+      try {
+        // Get user roles from Firestore
+        const userDoc = await getDoc(doc(db, 'schools', SCHOOL_ID, 'users', user.uid));
+        
+        if (!userDoc.exists()) {
+          document.getElementById('app').innerHTML = `
+            <div class="card" style="max-width:600px; margin:100px auto; text-align:center;">
+              <div style="font-size: 64px; margin-bottom: 20px;">âš ï¸</div>
+              <h2>Account Not Configured</h2>
+              <p style="color:var(--text-dim); margin:20px 0;">Your account exists but hasn't been set up yet. Please contact your administrator.</p>
+              <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" style="margin-top:20px;" class="error">ðŸšª Logout</button>
+            </div>
+          `;
+          return;
+        }
+        
+        const userData = userDoc.data();
+        const roles = userData?.roles || [];
+        
+        if (roles.length === 0) {
+          document.getElementById('app').innerHTML = `
+            <div class="card" style="max-width:600px; margin:100px auto; text-align:center;">
+              <div style="font-size: 64px; margin-bottom: 20px;">ðŸ”’</div>
+              <h2>No Roles Assigned</h2>
+              <p style="color:var(--text-dim); margin:20px 0;">Your account doesn't have any roles assigned. Please contact your administrator.</p>
+              <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" style="margin-top:20px;" class="error">ðŸšª Logout</button>
+            </div>
+          `;
+          return;
+        }
+        
+        // Build dashboard
+        let html = `
+          <div style="max-width:1200px; margin:0 auto; padding:40px;">
+            <div style="text-align:center; margin-bottom:50px;">
+              <div class="hero-logo" style="animation: none;">
+                ðŸŽ¯
+              </div>
+              <h1 style="margin:0;">BMWarehouse</h1>
+              <p style="color:var(--text-dim); margin:10px 0 0 0; font-size: 1.1rem;">Welcome back, ${userData.name || user.email} ðŸ‘‹</p>
+              <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" style="margin-top:20px;" class="secondary">ðŸšª Logout</button>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:24px;">
+        `;
+        
+        if (roles.includes('admin')) {
+          html += `
+            <a href="/admin.html" class="dashboard-card admin">
+              <h2>ðŸ”§ Admin Control</h2>
+              <p>Manage system settings, users, schedules, and rewards configuration</p>
+            </a>
+          `;
+        }
+        
+        if (roles.includes('teacher') || roles.includes('admin')) {
+          html += `
+            <a href="/teacher.html" class="dashboard-card teacher">
+              <h2>ðŸ“š Teacher Hub</h2>
+              <p>Daily scoring, student progress tracking, and analytics dashboard</p>
+            </a>
+          `;
+        }
+        
+        if (roles.includes('achievement') || roles.includes('admin')) {
+          html += `
+            <a href="/achievement.html" class="dashboard-card achievement">
+              <h2>ðŸŽ¯ Achievement Team</h2>
+              <p>Create and manage behavior plans, goals, and student support</p>
+            </a>
+          `;
+        }
+        
+        if (roles.includes('specials')) {
+          html += `
+            <a href="/teacher.html" class="dashboard-card teacher">
+              <h2>ðŸŽ¨ Specials Dashboard</h2>
+              <p>Score students across your specials rotation schedule</p>
+            </a>
+          `;
+        }
+        
+        html += `
+            </div>
+            
+            <div class="card" style="margin-top:40px;">
+              <h3 style="margin:0 0 20px 0;">ðŸ“Š Quick Stats</h3>
+              <div id="quickStats">
+                <div class="spinner"></div>
+              </div>
+            </div>
+          </div>
+        `;
+        
+        document.getElementById('app').innerHTML = html;
+        
+        // Load quick stats
+        loadQuickStats(roles);
+        
+      } catch (error) {
+        document.getElementById('app').innerHTML = `
+          <div class="card" style="max-width:600px; margin:100px auto; text-align:center;">
+            <div style="font-size: 64px; margin-bottom: 20px;">âŒ</div>
+            <h2>Error Loading Dashboard</h2>
+            <p style="color:var(--error); margin:20px 0;">${error.message}</p>
+            <button onclick="location.reload()" style="margin-top:20px;" class="secondary">ðŸ”„ Retry</button>
+          </div>
+        `;
+        console.error(error);
+      }
+    });
+    
+    async function loadQuickStats(roles) {
+      const db = getFirestore(app);
+      
+      try {
+        let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:20px;">';
+        
+        // Count active students
+        const studentsSnap = await getDocs(
+          query(collection(db, 'schools', SCHOOL_ID, 'students'), where('active', '==', true))
+        );
+        html += `
+          <div class="stat-card">
+            <div class="stat-value">${studentsSnap.size}</div>
+            <div class="stat-label">ðŸ‘¥ Active Students</div>
+          </div>
+        `;
+        
+        // Count active plans
+        if (roles.includes('achievement') || roles.includes('admin')) {
+          const plansSnap = await getDocs(
+            query(collection(db, 'schools', SCHOOL_ID, 'plans'), where('active', '==', true))
+          );
+          html += `
+            <div class="stat-card">
+              <div class="stat-value">${plansSnap.size}</div>
+              <div class="stat-label">ðŸŽ¯ Active Plans</div>
+            </div>
+          `;
+        }
+        
+        // Count users
+        if (roles.includes('admin')) {
+          const usersSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'users'));
+          html += `
+            <div class="stat-card">
+              <div class="stat-value">${usersSnap.size}</div>
+              <div class="stat-label">ðŸ‘¨â€ðŸ« System Users</div>
+            </div>
+          `;
+        }
+        
+        html += '</div>';
+        document.getElementById('quickStats').innerHTML = html;
+      } catch (error) {
+        document.getElementById('quickStats').innerHTML = '<p style="color:var(--error);">âŒ Error loading stats</p>';
+      }
+    }
+  </script>
+</body>
+</html>

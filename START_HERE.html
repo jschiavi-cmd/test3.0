@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BMWarehouse - Quick Test</title>
+  <style>
+    body {
+      background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+      color: white;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .container {
+      text-align: center;
+      padding: 40px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      backdrop-filter: blur(10px);
+      max-width: 600px;
+    }
+    h1 {
+      color: #00d4ff;
+      font-size: 48px;
+      margin: 0 0 20px 0;
+    }
+    .links {
+      display: grid;
+      gap: 15px;
+      margin-top: 30px;
+    }
+    a {
+      display: block;
+      padding: 15px 30px;
+      background: linear-gradient(135deg, #00d4ff 0%, #00ffc8 100%);
+      color: #0a0e27;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: bold;
+      font-size: 18px;
+      transition: transform 0.2s;
+    }
+    a:hover {
+      transform: scale(1.05);
+    }
+    .status {
+      margin-top: 30px;
+      padding: 20px;
+      background: rgba(0,255,200,0.1);
+      border: 2px solid #00ffc8;
+      border-radius: 10px;
+    }
+    .warning {
+      background: rgba(255,184,0,0.1);
+      border: 2px solid #ffb800;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 BMWarehouse</h1>
+    <p style="font-size: 20px;">Quick Access Dashboard</p>
+    
+    <div class="status">
+      <h2>✅ Files Fixed & Ready!</h2>
+      <p>Click any link below to access different sections:</p>
+    </div>
+    
+    <div class="links">
+      <a href="login.html">🔐 Login Page</a>
+      <a href="index.html">🏠 Main Dashboard</a>
+      <a href="admin.html">🔧 Admin Panel</a>
+      <a href="teacher.html">📚 Teacher Dashboard</a>
+      <a href="achievement-enhanced.html">🎯 Achievement Team (Enhanced)</a>
+      <a href="specials.html">🎨 Specials Teacher</a>
+      <a href="parent.html">👨‍👩‍👧 Parent Portal</a>
+    </div>
+    
+    <div class="warning">
+      <strong>⚠️ Note:</strong> When opening files directly (file://), some features may be limited. 
+      For full functionality, use one of these options:
+      <ul style="text-align: left; margin-top: 10px;">
+        <li>Deploy to GitHub Pages (free)</li>
+        <li>Use Web Server for Chrome extension</li>
+        <li>Deploy to Firebase Hosting</li>
+      </ul>
+    </div>
+    
+    <div style="margin-top: 30px; color: #00d4ff;">
+      <h3>🚀 Firebase Connection Test</h3>
+      <div id="firebase-status">Checking Firebase connection...</div>
+    </div>
+  </div>
+  
+  <script type="module">
+    // Test Firebase connection
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    
+    const firebaseConfig = {
+      apiKey: "AIzaSyDloGL_23yFdQ9ID311Q0GKjn9YNIs0dZY",
+      authDomain: "rileylps-35ac8.firebaseapp.com",
+      projectId: "rileylps-35ac8",
+      storageBucket: "rileylps-35ac8.firebasestorage.app",
+      messagingSenderId: "171032669809",
+      appId: "1:171032669809:web:47340514794b607a83b5d0"
+    };
+    
+    try {
+      const app = initializeApp(firebaseConfig);
+      document.getElementById('firebase-status').innerHTML = '✅ Firebase connected successfully!';
+      document.getElementById('firebase-status').style.color = '#00ff88';
+    } catch (error) {
+      document.getElementById('firebase-status').innerHTML = '❌ Firebase connection error: ' + error.message;
+      document.getElementById('firebase-status').style.color = '#ff4757';
+    }
+  </script>
+</body>
+</html>

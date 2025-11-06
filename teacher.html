@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Teacher Dashboard - BMWarehouse</title>
+  <link rel="stylesheet" href="/styles/ui.css">
+  <script type="importmap">
+  {"imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+  }}
+  </script>
+</head>
+<body>
+  <div style="max-width:1600px; margin:0 auto; padding:30px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:15px;">
+      <h1>ðŸ“š Teacher Dashboard</h1>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button onclick="location.href='/'" class="secondary">ðŸ  Home</button>
+        <button onclick="fillAll2s()" class="success">âœ¨ Fill All 2s</button>
+        <button onclick="saveAllScores()" style="background:linear-gradient(135deg, #00d4ff 0%, #00ffc8 100%); color:#000;">ðŸ’¾ Save All</button>
+        <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" class="error">ðŸšª Logout</button>
+      </div>
+    </div>
+    
+    <div class="info-box" style="margin-bottom:20px;">
+      <strong>ðŸ“… Today: <span id="todayDate"></span></strong>
+      <span style="margin-left:20px;">Select Period:</span>
+      <div id="periodSelector" style="display:inline-flex; gap:8px; margin-left:10px; flex-wrap:wrap;"></div>
+    </div>
+    
+    <div id="scoringArea">
+      <div class="spinner"></div>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { app, SCHOOL_ID, formatDate, showToast, showFireworks } from '/scripts/firebase-config.js';
+    import { getAuth, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, collection, doc, getDocs, getDoc, setDoc, query, where } from 'firebase/firestore';
+    
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    
+    let currentUser = null;
+    let currentPeriod = 0;
+    let studentPlans = [];
+    let todayDate = formatDate();
+    
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+      currentUser = user;
+      
+      const userDoc = await getDoc(doc(db, 'schools', SCHOOL_ID, 'users', user.uid));
+      const userData = userDoc.data();
+      if (!userData?.roles?.includes('teacher') && !userData?.roles?.includes('admin')) {
+        alert('Access denied: Teacher role required');
+        window.location.href = '/';
+        return;
+      }
+      
+      document.getElementById('todayDate').textContent = new Date().toLocaleDateString();
+      
+      await loadStudentPlans();
+      renderPeriodSelector();
+      renderMatrices();
+    });
+    
+    async function loadStudentPlans() {
+      const plansSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'plans'), where('active', '==', true))
+      );
+      
+      studentPlans = [];
+      for (const planDoc of plansSnap.docs) {
+        const plan = planDoc.data();
+        
+        // Load today's scores
+        const dayDoc = await getDoc(
+          doc(db, 'schools', SCHOOL_ID, 'plans', planDoc.id, 'days', todayDate)
+        );
+        
+        const dayData = dayDoc.exists() ? dayDoc.data() : {
+          scores: Array(plan.periods.length).fill(null).map(() => 
+            Array(plan.goals.length).fill(null)
+          )
+        };
+        
+        studentPlans.push({
+          id: planDoc.id,
+          ...plan,
+          todayScores: dayData.scores
+        });
+      }
+    }
+    
+    function renderPeriodSelector() {
+      if (studentPlans.length === 0) {
+        document.getElementById('periodSelector').innerHTML = '<span style="color:var(--text-dim);">No active plans</span>';
+        return;
+      }
+      
+      const maxPeriods = Math.max(...studentPlans.map(p => p.periods.length));
+      let html = '';
+      
+      for (let i = 0; i < maxPeriods; i++) {
+        const periodName = studentPlans[0].periods[i]?.name || `Period ${i+1}`;
+        const active = i === currentPeriod ? 'active' : '';
+        html += `<button class="tab ${active}" onclick="selectPeriod(${i})" style="padding:8px 16px; font-size:14px;">${periodName}</button>`;
+      }
+      
+      document.getElementById('periodSelector').innerHTML = html;
+    }
+    
+    window.selectPeriod = function(periodIndex) {
+      currentPeriod = periodIndex;
+      renderPeriodSelector();
+      renderMatrices();
+    };
+    
+    function renderMatrices() {
+      if (studentPlans.length === 0) {
+        document.getElementById('scoringArea').innerHTML = `
+          <div class="info-box">
+            <strong>ðŸ“‹ No students with active behavior plans</strong>
+            <p style="margin-top:8px;">Students with behavior plans will appear here once the Achievement Team creates plans.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Filter students who have this period
+      const studentsWithPeriod = studentPlans.filter(p => currentPeriod < p.periods.length);
+      
+      if (studentsWithPeriod.length === 0) {
+        document.getElementById('scoringArea').innerHTML = `
+          <div class="info-box">
+            <strong>ðŸ“‹ No students for this period</strong>
+            <p style="margin-top:8px;">None of your students have plans that include this period.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Render 2 students per row
+      let html = '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(700px, 1fr)); gap:20px;">';
+      
+      studentsWithPeriod.forEach((plan, planIndex) => {
+        const period = plan.periods[currentPeriod];
+        
+        html += `
+          <div class="score-matrix">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+              <div>
+                <h3 style="margin:0; color:var(--primary);">${plan.studentName}</h3>
+                <p style="margin:5px 0 0 0; color:var(--text-dim);">Grade ${plan.grade} â€¢ ${period.name}</p>
+              </div>
+              <button onclick="fillStudent2s(${planIndex})" class="secondary" style="padding:8px 16px; font-size:13px;">âœ¨ All 2s</button>
+            </div>
+            
+            <div style="display:grid; gap:12px;">
+        `;
+        
+        plan.goals.forEach((goal, goalIndex) => {
+          const currentScore = plan.todayScores[currentPeriod][goalIndex];
+          
+          html += `
+            <div style="padding:15px; background:var(--bg-dark); border-radius:var(--radius-sm); border:1px solid var(--border);">
+              <div style="margin-bottom:10px;">
+                <strong style="font-size:15px;">${goal.text}</strong>
+                <span style="margin-left:10px; font-size:12px; color:var(--text-dim);">${goal.category}</span>
+              </div>
+              <div style="display:flex; gap:8px; justify-content:center;">
+          `;
+          
+          if (goal.type === '0-2') {
+            [0, 1, 2].forEach(score => {
+              html += `<button class="score-btn ${currentScore === score ? 'active' : ''}" 
+                         onclick="setScore(${planIndex}, ${goalIndex}, ${score})">${score}</button>`;
+            });
+          } else if (goal.type === 'checkbox') {
+            html += `
+              <button class="score-btn ${currentScore === 2 ? 'active' : ''}" 
+                      onclick="setScore(${planIndex}, ${goalIndex}, 2)" style="width:120px;">âœ“ Met</button>
+              <button class="score-btn ${currentScore === 0 ? 'active' : ''}" 
+                      onclick="setScore(${planIndex}, ${goalIndex}, 0)" style="width:120px;">âœ— Not Met</button>
+            `;
+          }
+          
+          html += `
+              </div>
+            </div>
+          `;
+        });
+        
+        // Show progress for this student
+        const periodScores = plan.todayScores[currentPeriod];
+        const totalScored = periodScores.filter(s => s !== null).reduce((a, b) => a + b, 0);
+        const totalPossible = plan.goals.length * 2;
+        const percentage = totalPossible > 0 ? Math.round((totalScored / totalPossible) * 100) : 0;
+
+        const progressColor = percentage >= 80 ? 'var(--success)' : percentage >= 60 ? 'var(--warning)' : 'var(--error)';
+
+        html += `
+            </div>
+
+            <div style="margin-top:20px; padding:15px; background:var(--bg-dark); border-radius:var(--radius-sm); text-align:center;">
+              <div style="font-size:14px; color:var(--text-dim); margin-bottom:8px;">Period Progress</div>
+              <div class="progress-bar">
+                <div class="progress-fill" style="width:${percentage}%; background:${progressColor};">
+                  <strong>${percentage}%</strong>
+                </div>
+              </div>
+              <div style="margin-top:8px; font-size:14px; color:var(--text-dim);">
+                ${totalScored} / ${totalPossible} points
+              </div>
+            </div>
+        `;
+
+        // Show accommodations and support strategies if available
+        const hasSupport = plan.hasIEP || plan.supportStrategies?.length > 0 || plan.deescalationStrategies?.length > 0;
+
+        if (hasSupport) {
+          html += `
+            <details style="margin-top:15px; padding:15px; background:rgba(255,193,7,0.1); border:2px solid #ffc107; border-radius:var(--radius-sm);">
+              <summary style="cursor:pointer; font-weight:600; color:#ffc107; display:flex; align-items:center; gap:8px;">
+                <span style="font-size:18px;">📋</span>
+                <span>Accommodations & Support Strategies</span>
+              </summary>
+              <div style="margin-top:15px; color:var(--text);">
+          `;
+
+          if (plan.hasIEP && plan.accommodations?.length > 0) {
+            html += `
+              <div style="margin-bottom:15px; padding:12px; background:var(--bg-dark); border-radius:var(--radius-sm); border-left:4px solid #ff6b6b;">
+                <strong style="color:#ff6b6b; display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+                  <span>🔖</span> IEP/504 Accommodations
+                </strong>
+                <ul style="margin:0; padding-left:20px; line-height:1.8;">
+                  ${plan.accommodations.map(a => `<li>${a}</li>`).join('')}
+                </ul>
+              </div>
+            `;
+          }
+
+          if (plan.supportStrategies?.length > 0) {
+            html += `
+              <div style="margin-bottom:15px; padding:12px; background:var(--bg-dark); border-radius:var(--radius-sm); border-left:4px solid #4ecdc4;">
+                <strong style="color:#4ecdc4; display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+                  <span>✅</span> Proactive Support Strategies
+                </strong>
+                <ul style="margin:0; padding-left:20px; line-height:1.8;">
+                  ${plan.supportStrategies.map(s => `<li>${s}</li>`).join('')}
+                </ul>
+              </div>
+            `;
+          }
+
+          if (plan.deescalationStrategies?.length > 0) {
+            html += `
+              <div style="padding:12px; background:var(--bg-dark); border-radius:var(--radius-sm); border-left:4px solid #95e1d3;">
+                <strong style="color:#95e1d3; display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+                  <span>🛡️</span> De-escalation Techniques
+                </strong>
+                <ul style="margin:0; padding-left:20px; line-height:1.8;">
+                  ${plan.deescalationStrategies.map(s => `<li>${s}</li>`).join('')}
+                </ul>
+              </div>
+            `;
+          }
+
+          html += `
+              </div>
+            </details>
+          `;
+        }
+
+        html += `</div>`;
+      });
+
+      html += '</div>';
+      document.getElementById('scoringArea').innerHTML = html;
+    }
+    
+    window.setScore = function(planIndex, goalIndex, score) {
+      const studentsWithPeriod = studentPlans.filter(p => currentPeriod < p.periods.length);
+      studentsWithPeriod[planIndex].todayScores[currentPeriod][goalIndex] = score;
+      renderMatrices();
+    };
+    
+    window.fillStudent2s = function(planIndex) {
+      const studentsWithPeriod = studentPlans.filter(p => currentPeriod < p.periods.length);
+      const plan = studentsWithPeriod[planIndex];
+      
+      plan.goals.forEach((goal, goalIndex) => {
+        plan.todayScores[currentPeriod][goalIndex] = 2;
+      });
+      
+      renderMatrices();
+      showToast(`âœ¨ All 2s for ${plan.studentName}`, 'success');
+    };
+    
+    window.fillAll2s = function() {
+      studentPlans.forEach(plan => {
+        if (currentPeriod < plan.periods.length) {
+          plan.goals.forEach((goal, goalIndex) => {
+            plan.todayScores[currentPeriod][goalIndex] = 2;
+          });
+        }
+      });
+      
+      renderMatrices();
+      showToast('âœ¨ All students filled with 2s!', 'success');
+    };
+    
+    window.saveAllScores = async function() {
+      let saveCount = 0;
+      
+      for (const plan of studentPlans) {
+        let totalScore = 0;
+        let totalPossible = 0;
+        
+        plan.todayScores.forEach(periodScores => {
+          periodScores.forEach(score => {
+            if (score !== null) {
+              totalScore += score;
+              totalPossible += 2;
+            }
+          });
+        });
+        
+        const percentage = totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;
+        
+        // Simple wildcash: 80%+=3, 60%+=2, 50%+=1
+        let wildcash = 0;
+        if (percentage >= 80) wildcash = 3;
+        else if (percentage >= 60) wildcash = 2;
+        else if (percentage >= 50) wildcash = 1;
+        
+        try {
+          await setDoc(
+            doc(db, 'schools', SCHOOL_ID, 'plans', plan.id, 'days', todayDate),
+            {
+              date: todayDate,
+              scores: plan.todayScores,
+              totalScore,
+              totalPossible,
+              percentage,
+              wildcash,
+              teacherId: currentUser.uid,
+              updatedAt: new Date()
+            }
+          );
+          
+          saveCount++;
+          
+          if (percentage === 100) {
+            showFireworks();
+          }
+        } catch (error) {
+          console.error('Error saving plan:', plan.id, error);
+        }
+      }
+      
+      showToast(`ðŸ’¾ Saved ${saveCount} student${saveCount !== 1 ? 's' : ''}!`, 'success');
+    };
+  </script>
+</body>
+</html>

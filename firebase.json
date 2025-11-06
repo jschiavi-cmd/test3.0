@@ -1,0 +1,50 @@
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "README.md",
+      "server.js",
+      "package.json",
+      "package-lock.json",
+      "**/*.log",
+      "**/*.tmp",
+      "**/*.backup"
+    ],
+    "rewrites": [
+      {
+        "source": "/scripts/firebase-config.js",
+        "destination": "/firebase-config.js"
+      },
+      {
+        "source": "/styles/ui.css",
+        "destination": "/ui.css"
+      }
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|css|html)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=3600"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(jpg|jpeg|gif|png|svg|ico)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=86400"
+          }
+        ]
+      }
+    ]
+  }
+}

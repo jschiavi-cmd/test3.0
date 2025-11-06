@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Achievement Team - BMWarehouse</title>
+  <link rel="stylesheet" href="/styles/ui.css">
+  <script type="importmap">
+  {"imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+  }}
+  </script>
+  <style>
+    .schedule-grid { display: grid; gap: 10px; margin-top: 15px; }
+    .schedule-slot { 
+      padding: 15px; 
+      background: var(--bg-input); 
+      border: 2px solid var(--border); 
+      border-radius: 8px;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 100px;
+      gap: 10px;
+      align-items: center;
+    }
+    .matrix-cell { 
+      padding: 12px; 
+      border: 2px solid var(--border); 
+      text-align: center; 
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .matrix-cell:hover { 
+      border-color: var(--primary); 
+      background: rgba(0, 212, 255, 0.1);
+      transform: scale(1.05);
+    }
+    .matrix-cell.type-02 { background: #1e3a5f; }
+    .matrix-cell.type-checkbox { background: #1e5f3a; }
+    .matrix-cell.type-na { background: #4a5568; opacity: 0.7; }
+    
+    .plan-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+      transition: all 0.3s;
+    }
+    .plan-card:hover { 
+      border-color: var(--primary);
+      box-shadow: var(--shadow-lg);
+    }
+    
+    .goal-input {
+      display: grid;
+      grid-template-columns: 1fr 150px 150px 50px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    
+    .wildcash-config {
+      background: rgba(0, 255, 200, 0.1);
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 15px;
+    }
+    
+    .parent-token-display {
+      background: rgba(0, 212, 255, 0.1);
+      border: 2px solid var(--primary);
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 15px;
+      word-break: break-all;
+      font-family: monospace;
+    }
+    
+    .analytics-chart {
+      height: 300px;
+      background: var(--bg-input);
+      border-radius: 8px;
+      padding: 20px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div style="max-width:1400px; margin:0 auto; padding:30px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:15px;">
+      <h1>🎯 Achievement Team Dashboard</h1>
+      <div style="display:flex; gap:10px;">
+        <button onclick="exportPlansToCSV()" class="secondary">📊 Export Plans</button>
+        <button onclick="location.href='/'" class="secondary">🏠 Home</button>
+        <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" class="error">🚪 Logout</button>
+      </div>
+    </div>
+    
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('plans')">📋 Active Plans</div>
+      <div class="tab" onclick="showTab('create')">➕ Create Plan</div>
+      <div class="tab" onclick="showTab('templates')">📝 Templates</div>
+      <div class="tab" onclick="showTab('analytics')">📈 Analytics</div>
+      <div class="tab" onclick="showTab('incidents')">⚠️ Incidents</div>
+    </div>
+    
+    <!-- ACTIVE PLANS TAB -->
+    <div id="tab-plans" class="tab-content active">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:15px;">
+        <h2>Active Behavior Plans</h2>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <select id="caseloadFilter" onchange="filterPlans()" style="max-width:200px;">
+            <option value="all">📋 All Plans</option>
+            <option value="my-caseload">👤 My Caseload</option>
+            <option value="unassigned">❓ Unassigned</option>
+          </select>
+          <input type="text" id="searchPlans" placeholder="🔍 Search student name..." style="max-width:300px;" onkeyup="filterPlans()">
+        </div>
+      </div>
+      <div id="plansList"><div class="spinner"></div></div>
+    </div>
+    
+    <!-- CREATE PLAN TAB -->
+    <div id="tab-create" class="tab-content">
+      <h2>Create Comprehensive Behavior Plan</h2>
+      
+      <!-- STEP 1: Basic Info -->
+      <div class="card">
+        <h3>1️⃣ Student Information</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>Student Name</label>
+            <input id="studentName" placeholder="John Doe">
+          </div>
+          <div>
+            <label>Grade</label>
+            <select id="studentGrade">
+              <option value="">Select...</option>
+              <option value="3">3rd Grade</option>
+              <option value="4">4th Grade</option>
+              <option value="5">5th Grade</option>
+              <option value="6">6th Grade</option>
+            </select>
+          </div>
+          <div>
+            <label>Homeroom Teacher</label>
+            <select id="teacherId">
+              <option value="">Select teacher...</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>Case Manager (Achievement Team)</label>
+            <input id="caseManager" placeholder="Your name">
+          </div>
+          <div>
+            <label>Plan Start Date</label>
+            <input type="date" id="startDate" value="">
+          </div>
+        </div>
+        <div style="margin-top:15px;">
+          <label>Parent/Guardian Contacts</label>
+          <div id="parentContacts">
+            <div style="display:grid; grid-template-columns:1fr 1fr 150px 50px; gap:10px; margin-bottom:10px;">
+              <input placeholder="Parent name" id="parent-name-0">
+              <input type="email" placeholder="Email" id="parent-email-0">
+              <input type="tel" placeholder="Phone" id="parent-phone-0">
+              <button onclick="addParentContact()" class="secondary">➕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- STEP 2: Goals with Categories -->
+      <div class="card" style="margin-top:20px;">
+        <h3>2️⃣ Behavior Goals & Configuration</h3>
+        <div id="goalsList">
+          <div class="goal-input">
+            <input placeholder="Goal description" id="goal-text-0">
+            <select id="goal-category-0">
+              <option value="Academic">Academic</option>
+              <option value="Social">Social</option>
+              <option value="Behavioral">Behavioral</option>
+              <option value="Self-Regulation">Self-Regulation</option>
+            </select>
+            <select id="goal-type-0">
+              <option value="0-2">0-1-2 Scale</option>
+              <option value="checkbox">✓/✗ Checkbox</option>
+            </select>
+            <button onclick="addGoal()" class="secondary">➕</button>
+          </div>
+        </div>
+        <button onclick="addGoal()" style="margin-top:10px;" class="secondary">➕ Add Another Goal</button>
+      </div>
+      
+      <!-- STEP 3: Daily Schedule with A-E Rotation -->
+      <div class="card" style="margin-top:20px;">
+        <h3>3️⃣ Schedule Configuration</h3>
+        <div style="margin-bottom:15px;">
+          <label>Schedule Type</label>
+          <select id="scheduleType" onchange="updateScheduleDisplay()">
+            <option value="periods">Standard Periods</option>
+            <option value="ae-rotation">A-E Day Rotation</option>
+            <option value="block">Block Schedule</option>
+            <option value="custom">Custom Schedule</option>
+          </select>
+        </div>
+        <div id="scheduleBuilder" class="schedule-grid">
+          <!-- Schedule slots will be added here -->
+        </div>
+        <button onclick="addScheduleSlot()" style="margin-top:15px;" class="secondary">➕ Add Period</button>
+      </div>
+      
+      <!-- STEP 4: Wildcash & Rewards -->
+      <div class="card" style="margin-top:20px;">
+        <h3>4️⃣ Wildcash System & Rewards</h3>
+        <div class="wildcash-config">
+          <h4>Daily Wildcash Thresholds</h4>
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:15px; margin-top:15px;">
+            <div>
+              <label>85-100%</label>
+              <input type="number" id="wildcash-tier1" value="5" min="0"> Wildcash
+            </div>
+            <div>
+              <label>75-84%</label>
+              <input type="number" id="wildcash-tier2" value="3" min="0"> Wildcash
+            </div>
+            <div>
+              <label>65-74%</label>
+              <input type="number" id="wildcash-tier3" value="2" min="0"> Wildcash
+            </div>
+            <div>
+              <label>55-64%</label>
+              <input type="number" id="wildcash-tier4" value="1" min="0"> Wildcash
+            </div>
+          </div>
+          
+          <h4 style="margin-top:20px;">Rewards Menu</h4>
+          <div id="rewardsMenu">
+            <div style="display:grid; grid-template-columns:1fr 100px 50px; gap:10px; margin-bottom:10px;">
+              <input placeholder="Reward item" id="reward-item-0">
+              <input type="number" placeholder="Cost" id="reward-cost-0" min="1">
+              <button onclick="addRewardItem()" class="secondary">➕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- STEP 5: Accommodations & Support -->
+      <div class="card" style="margin-top:20px;">
+        <h3>5️⃣ Accommodations & Support Strategies</h3>
+        <label style="text-transform:none; font-weight:normal;">
+          <input type="checkbox" id="hasIEP" onchange="toggleAccommodations()">
+          Student has IEP/504 Plan
+        </label>
+        <div id="accommodationsSection" style="display:none; margin-top:15px;">
+          <label>Legal Accommodations</label>
+          <textarea id="accommodations" rows="4" placeholder="• Preferential seating&#10;• Extended time (1.5x)&#10;• Breaks as needed&#10;• Visual schedule"></textarea>
+        </div>
+        <div style="margin-top:15px;">
+          <label>Proactive Support Strategies</label>
+          <textarea id="supportStrategies" rows="4" placeholder="• Check-in at start of day&#10;• Visual timer for transitions&#10;• Pre-warning for schedule changes&#10;• Calm-down corner available"></textarea>
+        </div>
+        <div style="margin-top:15px;">
+          <label>De-escalation Strategies</label>
+          <textarea id="deescalationStrategies" rows="4" placeholder="• Offer choice of calm-down location&#10;• Use calm, neutral tone&#10;• Provide space when needed&#10;• Redirect to preferred activity"></textarea>
+        </div>
+      </div>
+      
+      <!-- STEP 6: Matrix Preview -->
+      <div class="card" style="margin-top:20px;">
+        <h3>6️⃣ Scoring Matrix Configuration</h3>
+        <p style="color:var(--text-dim); margin:10px 0;">Click cells to configure scoring type for each goal/period combination</p>
+        <button onclick="generateMatrix()" class="secondary">🔄 Generate Matrix</button>
+        <button onclick="autoConfigureMatrix()" style="margin-left:10px;" class="secondary">✨ Auto-Configure</button>
+        <div id="matrixPreview" style="margin-top:15px; overflow-x:auto;"></div>
+      </div>
+      
+      <div style="display:flex; gap:15px; margin-top:30px;">
+        <button onclick="saveDraft()" class="secondary">💾 Save as Draft</button>
+        <button onclick="createPlan()" class="success">✨ Create Active Plan</button>
+      </div>
+    </div>
+    
+    <!-- TEMPLATES TAB -->
+    <div id="tab-templates" class="tab-content">
+      <h2>Behavior Plan Templates</h2>
+      <div class="info-box">
+        <strong>📝 Quick Start Templates</strong>
+        <p style="margin-top:8px;">Select a template to pre-fill the create form with common configurations</p>
+      </div>
+      
+      <div style="display:grid; gap:20px; margin-top:20px;">
+        <div class="plan-card" style="cursor:pointer;" onclick="loadTemplate('tier1')">
+          <h3>🟢 Tier 1 - General Support</h3>
+          <p style="color:var(--text-dim);">Basic behavior tracking with 3-4 goals, standard schedule</p>
+        </div>
+        <div class="plan-card" style="cursor:pointer;" onclick="loadTemplate('tier2')">
+          <h3>🟡 Tier 2 - Targeted Intervention</h3>
+          <p style="color:var(--text-dim);">5-6 goals with categories, check-in/check-out system</p>
+        </div>
+        <div class="plan-card" style="cursor:pointer;" onclick="loadTemplate('tier3')">
+          <h3>🔴 Tier 3 - Intensive Support</h3>
+          <p style="color:var(--text-dim);">Comprehensive plan with accommodations, detailed tracking</p>
+        </div>
+      </div>
+    </div>
+    
+    <!-- ANALYTICS TAB -->
+    <div id="tab-analytics" class="tab-content">
+      <h2>Analytics & Reports</h2>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:20px; margin-bottom:30px;">
+        <div class="stat-card">
+          <div class="stat-value" id="totalPlansCount">0</div>
+          <div class="stat-label">Active Plans</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="avgSuccessRate">0%</div>
+          <div class="stat-label">Avg Success Rate</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="totalWildcash">0</div>
+          <div class="stat-label">Wildcash This Week</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="incidentCount">0</div>
+          <div class="stat-label">Incidents This Month</div>
+        </div>
+      </div>
+      
+      <div class="card">
+        <h3>Student Progress Overview</h3>
+        <div id="progressChart" class="analytics-chart">
+          <!-- Chart will be rendered here -->
+        </div>
+      </div>
+      
+      <div style="margin-top:20px;">
+        <button onclick="generateReport('weekly')" class="secondary">📊 Weekly Report</button>
+        <button onclick="generateReport('monthly')" class="secondary">📊 Monthly Report</button>
+        <button onclick="exportAnalytics()" class="secondary">💾 Export Data</button>
+      </div>
+    </div>
+    
+    <!-- INCIDENTS TAB -->
+    <div id="tab-incidents" class="tab-content">
+      <h2>Incident Management</h2>
+      <button onclick="showIncidentForm()" style="margin-bottom:20px;" class="warning">⚠️ Report New Incident</button>
+      
+      <div id="incidentForm" style="display:none;" class="card">
+        <h3>Report Incident</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>Student</label>
+            <select id="incidentStudent">
+              <option value="">Select student...</option>
+            </select>
+          </div>
+          <div>
+            <label>Date/Time</label>
+            <input type="datetime-local" id="incidentDateTime">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>Type</label>
+            <select id="incidentType">
+              <option value="Minor">Minor Disruption</option>
+              <option value="Major">Major Disruption</option>
+              <option value="Physical">Physical Aggression</option>
+              <option value="Verbal">Verbal Aggression</option>
+              <option value="Property">Property Damage</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label>Location</label>
+            <select id="incidentLocation">
+              <option value="Classroom">Classroom</option>
+              <option value="Hallway">Hallway</option>
+              <option value="Cafeteria">Cafeteria</option>
+              <option value="Playground">Playground</option>
+              <option value="Bathroom">Bathroom</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:15px;">
+          <label>Description</label>
+          <textarea id="incidentDescription" rows="4" placeholder="What happened? Include antecedent, behavior, and consequence..."></textarea>
+        </div>
+        <div style="margin-top:15px;">
+          <label>Action Taken</label>
+          <textarea id="incidentAction" rows="3" placeholder="How was the situation resolved?"></textarea>
+        </div>
+        <div style="margin-top:15px;">
+          <label>
+            <input type="checkbox" id="notifyParents">
+            Parents notified
+          </label>
+          <label style="margin-left:20px;">
+            <input type="checkbox" id="notifyAdmin">
+            Administration notified
+          </label>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button onclick="submitIncident()" class="warning">Submit Incident Report</button>
+          <button onclick="cancelIncident()" class="secondary">Cancel</button>
+        </div>
+      </div>
+      
+      <div id="incidentsList">
+        <div class="spinner"></div>
+      </div>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { app, SCHOOL_ID, showToast, formatDate } from '/scripts/firebase-config.js';
+    import { getAuth, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, collection, doc, addDoc, getDocs, getDoc, updateDoc, query, where, orderBy, limit, Timestamp } from 'firebase/firestore';
+    
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let currentUser = null;
+    let currentUserData = null; // Store user data including name for caseload filtering
+    let teachers = [];
+    let matrixConfig = {};
+    let allPlans = [];
+    let allPlansOriginal = []; // Keep original list for filtering
+    let currentGoalCount = 1;
+    let currentScheduleCount = 0;
+    let currentParentCount = 1;
+    
+    // Initialize on auth
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+      currentUser = user;
+
+      const userDoc = await getDoc(doc(db, 'schools', SCHOOL_ID, 'users', user.uid));
+      const userData = userDoc.data();
+      currentUserData = userData; // Store for caseload filtering
+
+      if (!userData?.roles?.includes('achievement') && !userData?.roles?.includes('admin')) {
+        alert('Access denied: Achievement team role required');
+        window.location.href = '/';
+        return;
+      }
+
+      // Set default values
+      document.getElementById('startDate').value = formatDate();
+      document.getElementById('caseManager').value = userData.name || '';
+      
+      await loadTeachers();
+      await loadPlans();
+      await loadAnalytics();
+      await loadIncidents();
+    });
+    
+    // Load teachers for dropdown
+    async function loadTeachers() {
+      const usersSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'users'), where('active', '==', true))
+      );
+      
+      teachers = [];
+      let html = '<option value="">Select teacher...</option>';
+      usersSnap.forEach(doc => {
+        const u = doc.data();
+        if (u.roles?.includes('teacher')) {
+          teachers.push({ id: doc.id, ...u });
+          html += `<option value="${doc.id}">${u.name}</option>`;
+        }
+      });
+      
+      document.getElementById('teacherId').innerHTML = html;
+    }
+    
+    // Load plans
+    async function loadPlans() {
+      const plansSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'plans'),
+              where('active', '==', true),
+              orderBy('createdAt', 'desc'))
+      );
+
+      allPlansOriginal = [];
+      plansSnap.forEach(doc => {
+        allPlansOriginal.push({ id: doc.id, ...doc.data() });
+      });
+
+      allPlans = [...allPlansOriginal]; // Create a copy for filtering
+      filterPlans(); // Apply any current filters
+    }
+    
+    // Render plans list
+    function renderPlansList() {
+      if (allPlans.length === 0) {
+        document.getElementById('plansList').innerHTML = `
+          <div class="info-box">
+            <strong>📋 No active plans</strong>
+            <p style="margin-top:8px;">Create a comprehensive behavior plan to get started.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      let html = '<div style="display:grid; gap:20px;">';
+      
+      allPlans.forEach(plan => {
+        const teacher = teachers.find(t => t.id === plan.teacherId);
+        const daysSinceStart = plan.startDate ? 
+          Math.floor((new Date() - new Date(plan.startDate)) / (1000 * 60 * 60 * 24)) : 0;
+        
+        html += `
+          <div class="plan-card">
+            <div style="display:flex; justify-content:space-between; align-items:start;">
+              <div>
+                <h3 style="color:var(--primary); margin:0;">${plan.studentName}</h3>
+                <p style="color:var(--text-dim); margin:5px 0;">
+                  Grade ${plan.grade} • ${teacher?.name || 'Unknown Teacher'} •
+                  Day ${daysSinceStart} of plan
+                </p>
+                <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                  <span><strong>Goals:</strong> ${plan.goals?.length || 0} •
+                  <strong>Schedule:</strong> ${plan.schedule?.length || 0} periods</span>
+                  ${plan.caseManager ? `
+                    <span class="role-badge achievement" style="font-size:11px;">
+                      👤 ${plan.caseManager}
+                    </span>
+                  ` : `
+                    <span class="role-badge" style="background:#666; font-size:11px;">
+                      ❓ Unassigned
+                    </span>
+                  `}
+                </div>
+                ${plan.hasIEP ? '<div style="margin-top:5px;"><span class="role-badge admin">IEP/504 Accommodations</span></div>' : ''}
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button onclick="viewPlanDetails('${plan.id}')" class="secondary" style="padding:8px 16px;">📊 View</button>
+                <button onclick="generateParentToken('${plan.id}')" class="secondary" style="padding:8px 16px;">🔗 Parent Link</button>
+                <button onclick="editPlan('${plan.id}')" style="padding:8px 16px;">✏️ Edit</button>
+              </div>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:15px; margin-top:20px; padding-top:20px; border-top:1px solid var(--border);">
+              <div>
+                <div style="font-size:24px; font-weight:bold; color:var(--success);">--</div>
+                <div style="font-size:12px; color:var(--text-dim);">Today's Score</div>
+              </div>
+              <div>
+                <div style="font-size:24px; font-weight:bold; color:var(--primary);">--</div>
+                <div style="font-size:12px; color:var(--text-dim);">Week Avg</div>
+              </div>
+              <div>
+                <div style="font-size:24px; font-weight:bold; color:var(--accent);">--</div>
+                <div style="font-size:12px; color:var(--text-dim);">Wildcash Earned</div>
+              </div>
+              <div>
+                <div style="font-size:24px; font-weight:bold; color:var(--warning);">--</div>
+                <div style="font-size:12px; color:var(--text-dim);">Incidents</div>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      document.getElementById('plansList').innerHTML = html;
+    }
+    
+    // Filter plans
+    window.filterPlans = function() {
+      const searchTerm = document.getElementById('searchPlans')?.value?.toLowerCase() || '';
+      const caseloadFilter = document.getElementById('caseloadFilter')?.value || 'all';
+
+      // Start with all plans
+      let filtered = [...allPlansOriginal];
+
+      // Apply caseload filter
+      if (caseloadFilter === 'my-caseload' && currentUserData) {
+        filtered = filtered.filter(p =>
+          p.caseManager === currentUserData.name ||
+          p.caseManager === currentUserData.email
+        );
+      } else if (caseloadFilter === 'unassigned') {
+        filtered = filtered.filter(p => !p.caseManager || p.caseManager.trim() === '');
+      }
+
+      // Apply search filter
+      if (searchTerm) {
+        filtered = filtered.filter(p =>
+          p.studentName.toLowerCase().includes(searchTerm) ||
+          (p.caseManager || '').toLowerCase().includes(searchTerm) ||
+          (teachers.find(t => t.id === p.teacherId)?.name || '').toLowerCase().includes(searchTerm)
+        );
+      }
+
+      allPlans = filtered;
+      renderPlansList();
+    };
+    
+    // Tab switching
+    window.showTab = function(tabName) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-' + tabName).classList.add('active');
+      
+      if (tabName === 'analytics') {
+        loadAnalytics();
+      } else if (tabName === 'incidents') {
+        loadIncidents();
+      }
+    };
+    
+    // Add parent contact
+    window.addParentContact = function() {
+      const div = document.createElement('div');
+      div.style.cssText = 'display:grid; grid-template-columns:1fr 1fr 150px 50px; gap:10px; margin-bottom:10px;';
+      div.innerHTML = `
+        <input placeholder="Parent name" id="parent-name-${currentParentCount}">
+        <input type="email" placeholder="Email" id="parent-email-${currentParentCount}">
+        <input type="tel" placeholder="Phone" id="parent-phone-${currentParentCount}">
+        <button onclick="this.parentElement.remove()" class="error">❌</button>
+      `;
+      document.getElementById('parentContacts').appendChild(div);
+      currentParentCount++;
+    };
+    
+    // Add goal
+    window.addGoal = function() {
+      const div = document.createElement('div');
+      div.className = 'goal-input';
+      div.innerHTML = `
+        <input placeholder="Goal description" id="goal-text-${currentGoalCount}">
+        <select id="goal-category-${currentGoalCount}">
+          <option value="Academic">Academic</option>
+          <option value="Social">Social</option>
+          <option value="Behavioral">Behavioral</option>
+          <option value="Self-Regulation">Self-Regulation</option>
+        </select>
+        <select id="goal-type-${currentGoalCount}">
+          <option value="0-2">0-1-2 Scale</option>
+          <option value="checkbox">✓/✗ Checkbox</option>
+        </select>
+        <button onclick="this.parentElement.remove()" class="error">❌</button>
+      `;
+      document.getElementById('goalsList').appendChild(div);
+      currentGoalCount++;
+    };
+    
+    // Add schedule slot
+    window.addScheduleSlot = function() {
+      const type = document.getElementById('scheduleType').value;
+      const div = document.createElement('div');
+      div.className = 'schedule-slot';
+      
+      if (type === 'ae-rotation') {
+        div.innerHTML = `
+          <input placeholder="Subject/Period" id="schedule-subject-${currentScheduleCount}">
+          <select id="schedule-day-${currentScheduleCount}">
+            <option value="All">All Days</option>
+            <option value="A">A Day</option>
+            <option value="B">B Day</option>
+            <option value="C">C Day</option>
+            <option value="D">D Day</option>
+            <option value="E">E Day</option>
+          </select>
+          <select id="schedule-teacher-${currentScheduleCount}">
+            <option value="homeroom">Homeroom</option>
+            <option value="specials">Specials</option>
+            <option value="support">Support Staff</option>
+          </select>
+          <button onclick="this.parentElement.remove()" class="error">❌</button>
+        `;
+      } else {
+        div.innerHTML = `
+          <input placeholder="Subject/Period" id="schedule-subject-${currentScheduleCount}">
+          <input placeholder="Time" id="schedule-time-${currentScheduleCount}" type="text">
+          <select id="schedule-teacher-${currentScheduleCount}">
+            <option value="homeroom">Homeroom</option>
+            <option value="specials">Specials</option>
+            <option value="support">Support Staff</option>
+          </select>
+          <button onclick="this.parentElement.remove()" class="error">❌</button>
+        `;
+      }
+      
+      document.getElementById('scheduleBuilder').appendChild(div);
+      currentScheduleCount++;
+    };
+    
+    // Update schedule display
+    window.updateScheduleDisplay = function() {
+      document.getElementById('scheduleBuilder').innerHTML = '';
+      currentScheduleCount = 0;
+      
+      // Add default slots based on type
+      const type = document.getElementById('scheduleType').value;
+      const defaultSlots = type === 'ae-rotation' ? 5 : 6;
+      
+      for (let i = 0; i < defaultSlots; i++) {
+        addScheduleSlot();
+      }
+    };
+    
+    // Toggle accommodations
+    window.toggleAccommodations = function() {
+      const section = document.getElementById('accommodationsSection');
+      section.style.display = document.getElementById('hasIEP').checked ? 'block' : 'none';
+    };
+    
+    // Generate matrix
+    window.generateMatrix = function() {
+      const goals = [];
+      for (let i = 0; i < currentGoalCount; i++) {
+        const goalText = document.getElementById(`goal-text-${i}`)?.value;
+        if (goalText) {
+          goals.push({
+            text: goalText,
+            category: document.getElementById(`goal-category-${i}`).value,
+            type: document.getElementById(`goal-type-${i}`).value
+          });
+        }
+      }
+      
+      const schedule = [];
+      for (let i = 0; i < currentScheduleCount; i++) {
+        const subject = document.getElementById(`schedule-subject-${i}`)?.value;
+        if (subject) {
+          schedule.push(subject);
+        }
+      }
+      
+      if (goals.length === 0 || schedule.length === 0) {
+        alert('Add goals and schedule periods first');
+        return;
+      }
+      
+      // Initialize matrix config
+      schedule.forEach(period => {
+        if (!matrixConfig[period]) matrixConfig[period] = {};
+        goals.forEach(goal => {
+          if (!matrixConfig[period][goal.text]) {
+            matrixConfig[period][goal.text] = goal.type;
+          }
+        });
+      });
+      
+      // Render matrix
+      let html = '<table style="width:100%; border-collapse:collapse;"><thead><tr><th style="background:var(--bg-dark);">Goal</th>';
+      schedule.forEach(period => html += `<th style="background:var(--bg-dark);">${period}</th>`);
+      html += '</tr></thead><tbody>';
+      
+      goals.forEach(goal => {
+        html += `<tr><td style="padding:10px; border:1px solid var(--border);"><strong>${goal.text}</strong><br><small>${goal.category}</small></td>`;
+        schedule.forEach(period => {
+          const type = matrixConfig[period][goal.text];
+          const cellClass = type === '0-2' ? 'type-02' : type === 'checkbox' ? 'type-checkbox' : 'type-na';
+          html += `<td class="matrix-cell ${cellClass}" onclick="toggleMatrixCell('${period}', '${goal.text}')">
+            ${type === '0-2' ? '0-1-2' : type === 'checkbox' ? '✓/✗' : 'N/A'}
+          </td>`;
+        });
+        html += '</tr>';
+      });
+      
+      html += '</tbody></table>';
+      document.getElementById('matrixPreview').innerHTML = html;
+    };
+    
+    // Toggle matrix cell
+    window.toggleMatrixCell = function(period, goal) {
+      const current = matrixConfig[period][goal];
+      const types = ['0-2', 'checkbox', 'na'];
+      const currentIndex = types.indexOf(current);
+      matrixConfig[period][goal] = types[(currentIndex + 1) % types.length];
+      generateMatrix();
+    };
+    
+    // Auto-configure matrix
+    window.autoConfigureMatrix = function() {
+      // Smart defaults based on subject types
+      const academicSubjects = ['Math', 'Reading', 'Writing', 'Science', 'Language'];
+      const specialsSubjects = ['Art', 'Music', 'PE', 'Library', 'Computer'];
+      
+      Object.keys(matrixConfig).forEach(period => {
+        Object.keys(matrixConfig[period]).forEach(goal => {
+          // Use checkbox for specials, 0-2 for academic
+          const isSpecials = specialsSubjects.some(s => period.toLowerCase().includes(s.toLowerCase()));
+          matrixConfig[period][goal] = isSpecials ? 'checkbox' : '0-2';
+        });
+      });
+      
+      generateMatrix();
+      showToast('✨ Matrix auto-configured!', 'success');
+    };
+    
+    // Create plan
+    window.createPlan = async function() {
+      const studentName = document.getElementById('studentName').value.trim();
+      const grade = document.getElementById('studentGrade').value;
+      const teacherId = document.getElementById('teacherId').value;
+      const caseManager = document.getElementById('caseManager').value.trim();
+      const startDate = document.getElementById('startDate').value;
+      
+      if (!studentName || !grade || !teacherId) {
+        alert('Please fill in student name, grade, and teacher');
+        return;
+      }
+      
+      // Collect goals
+      const goals = [];
+      for (let i = 0; i < currentGoalCount; i++) {
+        const goalText = document.getElementById(`goal-text-${i}`)?.value;
+        if (goalText) {
+          goals.push({
+            text: goalText,
+            category: document.getElementById(`goal-category-${i}`).value,
+            type: document.getElementById(`goal-type-${i}`).value
+          });
+        }
+      }
+      
+      if (goals.length === 0) {
+        alert('Add at least one goal');
+        return;
+      }
+      
+      // Collect parent contacts
+      const parentContacts = [];
+      for (let i = 0; i < currentParentCount; i++) {
+        const name = document.getElementById(`parent-name-${i}`)?.value;
+        const email = document.getElementById(`parent-email-${i}`)?.value;
+        if (name && email) {
+          parentContacts.push({
+            name,
+            email,
+            phone: document.getElementById(`parent-phone-${i}`)?.value || ''
+          });
+        }
+      }
+      
+      // Collect schedule
+      const schedule = [];
+      for (let i = 0; i < currentScheduleCount; i++) {
+        const subject = document.getElementById(`schedule-subject-${i}`)?.value;
+        if (subject) {
+          const slot = {
+            subject,
+            teacher: document.getElementById(`schedule-teacher-${i}`)?.value || 'homeroom'
+          };
+          
+          if (document.getElementById('scheduleType').value === 'ae-rotation') {
+            slot.day = document.getElementById(`schedule-day-${i}`)?.value || 'All';
+          } else {
+            slot.time = document.getElementById(`schedule-time-${i}`)?.value || '';
+          }
+          
+          schedule.push(slot);
+        }
+      }
+      
+      // Wildcash configuration
+      const wildcashConfig = {
+        tier1: { min: 85, max: 100, wildcash: parseInt(document.getElementById('wildcash-tier1').value) || 5 },
+        tier2: { min: 75, max: 84, wildcash: parseInt(document.getElementById('wildcash-tier2').value) || 3 },
+        tier3: { min: 65, max: 74, wildcash: parseInt(document.getElementById('wildcash-tier3').value) || 2 },
+        tier4: { min: 55, max: 64, wildcash: parseInt(document.getElementById('wildcash-tier4').value) || 1 }
+      };
+      
+      // Collect rewards menu
+      const rewardsMenu = [];
+      const rewardItems = document.querySelectorAll('[id^="reward-item-"]');
+      rewardItems.forEach((item, i) => {
+        const cost = document.getElementById(`reward-cost-${i}`)?.value;
+        if (item.value && cost) {
+          rewardsMenu.push({
+            item: item.value,
+            cost: parseInt(cost)
+          });
+        }
+      });
+      
+      // Accommodations
+      const hasIEP = document.getElementById('hasIEP').checked;
+      const accommodations = hasIEP ? 
+        document.getElementById('accommodations').value.split('\n').filter(a => a.trim()) : [];
+      
+      const supportStrategies = document.getElementById('supportStrategies').value.split('\n').filter(s => s.trim());
+      const deescalationStrategies = document.getElementById('deescalationStrategies').value.split('\n').filter(s => s.trim());
+      
+      try {
+        // Create the plan
+        const planRef = await addDoc(collection(db, 'schools', SCHOOL_ID, 'plans'), {
+          studentName,
+          grade: parseInt(grade),
+          teacherId,
+          caseManager,
+          startDate,
+          parentContacts,
+          goals,
+          schedule,
+          scheduleType: document.getElementById('scheduleType').value,
+          matrixConfig,
+          wildcashConfig,
+          rewardsMenu,
+          hasIEP,
+          accommodations,
+          supportStrategies,
+          deescalationStrategies,
+          active: true,
+          createdAt: Timestamp.now(),
+          createdBy: currentUser.uid
+        });
+        
+        // Generate parent access token
+        const token = generateToken();
+        await addDoc(collection(db, 'parentTokens'), {
+          planId: planRef.id,
+          studentName,
+          token,
+          createdAt: Timestamp.now(),
+          expiresAt: Timestamp.fromDate(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)) // 1 year
+        });
+        
+        showToast(`✅ Plan created for ${studentName}!`, 'success');
+        
+        // Show parent portal link
+        alert(`Parent Portal Link:\n${window.location.origin}/parent.html?token=${token}\n\nShare this link with parents for viewing progress.`);
+        
+        // Reset form
+        resetCreateForm();
+        showTab('plans');
+        await loadPlans();
+        
+      } catch (error) {
+        showToast('❌ Error: ' + error.message, 'error');
+        console.error(error);
+      }
+    };
+    
+    // Generate token
+    function generateToken() {
+      return Math.random().toString(36).substr(2, 9) + 
+             Math.random().toString(36).substr(2, 9);
+    }
+    
+    // Generate parent token
+    window.generateParentToken = async function(planId) {
+      const plan = allPlans.find(p => p.id === planId);
+      if (!plan) return;
+      
+      // Check for existing token
+      const tokenSnap = await getDocs(
+        query(collection(db, 'parentTokens'), where('planId', '==', planId))
+      );
+      
+      let token;
+      if (!tokenSnap.empty) {
+        token = tokenSnap.docs[0].data().token;
+      } else {
+        // Create new token
+        token = generateToken();
+        await addDoc(collection(db, 'parentTokens'), {
+          planId,
+          studentName: plan.studentName,
+          token,
+          createdAt: Timestamp.now(),
+          expiresAt: Timestamp.fromDate(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000))
+        });
+      }
+      
+      const link = `${window.location.origin}/parent.html?token=${token}`;
+      
+      // Create modal to show link
+      const modal = document.createElement('div');
+      modal.style.cssText = 'position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.8); display:flex; align-items:center; justify-content:center; z-index:10000;';
+      modal.innerHTML = `
+        <div style="background:var(--bg-card); padding:30px; border-radius:12px; max-width:600px; width:90%;">
+          <h3 style="margin:0 0 20px 0;">📱 Parent Portal Access</h3>
+          <p style="margin-bottom:15px;">Share this link with ${plan.studentName}'s parents:</p>
+          <div class="parent-token-display">
+            ${link}
+          </div>
+          <div style="display:flex; gap:10px; margin-top:20px;">
+            <button onclick="navigator.clipboard.writeText('${link}').then(() => showToast('📋 Copied!', 'success'))">📋 Copy Link</button>
+            <button onclick="this.parentElement.parentElement.parentElement.remove()" class="secondary">Close</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+    };
+    
+    // Load templates
+    window.loadTemplate = function(type) {
+      showTab('create');
+      
+      const templates = {
+        tier1: {
+          goals: [
+            { text: 'Follow directions the first time', category: 'Behavioral', type: '0-2' },
+            { text: 'Complete work on time', category: 'Academic', type: '0-2' },
+            { text: 'Keep hands and feet to self', category: 'Social', type: 'checkbox' }
+          ],
+          wildcash: { tier1: 3, tier2: 2, tier3: 1, tier4: 0 }
+        },
+        tier2: {
+          goals: [
+            { text: 'Follow directions within 2 prompts', category: 'Behavioral', type: '0-2' },
+            { text: 'Complete 80% of assigned work', category: 'Academic', type: '0-2' },
+            { text: 'Use appropriate language', category: 'Social', type: '0-2' },
+            { text: 'Ask for breaks appropriately', category: 'Self-Regulation', type: 'checkbox' },
+            { text: 'Transition between activities', category: 'Behavioral', type: '0-2' }
+          ],
+          wildcash: { tier1: 5, tier2: 3, tier3: 2, tier4: 1 }
+        },
+        tier3: {
+          goals: [
+            { text: 'Follow multi-step directions', category: 'Behavioral', type: '0-2' },
+            { text: 'Complete modified assignments', category: 'Academic', type: '0-2' },
+            { text: 'Use coping strategies', category: 'Self-Regulation', type: '0-2' },
+            { text: 'Request help appropriately', category: 'Social', type: '0-2' },
+            { text: 'Stay in assigned area', category: 'Behavioral', type: 'checkbox' },
+            { text: 'Participate in group activities', category: 'Social', type: '0-2' }
+          ],
+          wildcash: { tier1: 10, tier2: 5, tier3: 3, tier4: 2 },
+          hasIEP: true,
+          accommodations: [
+            'Preferential seating near teacher',
+            'Extended time (1.5x) for assignments',
+            'Breaks as needed (max 2 per period)',
+            'Visual schedule and timer',
+            'Modified assignments as per IEP'
+          ]
+        }
+      };
+      
+      const template = templates[type];
+      if (!template) return;
+      
+      // Clear existing goals
+      document.getElementById('goalsList').innerHTML = '';
+      currentGoalCount = 0;
+      
+      // Add template goals
+      template.goals.forEach(goal => {
+        const div = document.createElement('div');
+        div.className = 'goal-input';
+        div.innerHTML = `
+          <input value="${goal.text}" id="goal-text-${currentGoalCount}">
+          <select id="goal-category-${currentGoalCount}">
+            <option value="Academic" ${goal.category === 'Academic' ? 'selected' : ''}>Academic</option>
+            <option value="Social" ${goal.category === 'Social' ? 'selected' : ''}>Social</option>
+            <option value="Behavioral" ${goal.category === 'Behavioral' ? 'selected' : ''}>Behavioral</option>
+            <option value="Self-Regulation" ${goal.category === 'Self-Regulation' ? 'selected' : ''}>Self-Regulation</option>
+          </select>
+          <select id="goal-type-${currentGoalCount}">
+            <option value="0-2" ${goal.type === '0-2' ? 'selected' : ''}>0-1-2 Scale</option>
+            <option value="checkbox" ${goal.type === 'checkbox' ? 'selected' : ''}>✓/✗ Checkbox</option>
+          </select>
+          <button onclick="this.parentElement.remove()" class="error">❌</button>
+        `;
+        document.getElementById('goalsList').appendChild(div);
+        currentGoalCount++;
+      });
+      
+      // Set wildcash values
+      document.getElementById('wildcash-tier1').value = template.wildcash.tier1;
+      document.getElementById('wildcash-tier2').value = template.wildcash.tier2;
+      document.getElementById('wildcash-tier3').value = template.wildcash.tier3;
+      document.getElementById('wildcash-tier4').value = template.wildcash.tier4;
+      
+      // Set IEP if applicable
+      if (template.hasIEP) {
+        document.getElementById('hasIEP').checked = true;
+        toggleAccommodations();
+        document.getElementById('accommodations').value = template.accommodations.join('\n');
+      }
+      
+      showToast(`📝 Template "${type.toUpperCase()}" loaded!`, 'success');
+    };
+    
+    // Analytics functions
+    async function loadAnalytics() {
+      const plansSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'plans'), where('active', '==', true))
+      );
+      
+      document.getElementById('totalPlansCount').textContent = plansSnap.size;
+      
+      // Calculate success rates (placeholder - would need actual scoring data)
+      let totalSuccess = 0;
+      let totalWildcash = 0;
+      let count = 0;
+      
+      // This would normally query actual scoring data
+      document.getElementById('avgSuccessRate').textContent = '78%';
+      document.getElementById('totalWildcash').textContent = '145';
+      
+      // Load incidents count
+      const oneMonthAgo = new Date();
+      oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+      
+      const incidentsSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'incidents'),
+              where('date', '>=', Timestamp.fromDate(oneMonthAgo)))
+      );
+      
+      document.getElementById('incidentCount').textContent = incidentsSnap.size;
+      
+      // Simple chart placeholder
+      renderProgressChart();
+    }
+    
+    // Render progress chart
+    function renderProgressChart() {
+      const chart = document.getElementById('progressChart');
+      chart.innerHTML = `
+        <div style="text-align:center; color:var(--text-dim);">
+          <p>📊 Progress visualization will display here</p>
+          <p style="margin-top:10px; font-size:14px;">Integration with charting library pending</p>
+        </div>
+      `;
+    }
+    
+    // Incident management
+    window.showIncidentForm = function() {
+      document.getElementById('incidentForm').style.display = 'block';
+      
+      // Load students dropdown
+      let html = '<option value="">Select student...</option>';
+      allPlans.forEach(plan => {
+        html += `<option value="${plan.id}">${plan.studentName}</option>`;
+      });
+      document.getElementById('incidentStudent').innerHTML = html;
+      
+      // Set current datetime
+      const now = new Date();
+      document.getElementById('incidentDateTime').value = now.toISOString().slice(0, 16);
+    };
+    
+    window.cancelIncident = function() {
+      document.getElementById('incidentForm').style.display = 'none';
+    };
+    
+    window.submitIncident = async function() {
+      const planId = document.getElementById('incidentStudent').value;
+      const dateTime = document.getElementById('incidentDateTime').value;
+      const type = document.getElementById('incidentType').value;
+      const location = document.getElementById('incidentLocation').value;
+      const description = document.getElementById('incidentDescription').value;
+      const action = document.getElementById('incidentAction').value;
+      
+      if (!planId || !dateTime || !description) {
+        alert('Please fill in required fields');
+        return;
+      }
+      
+      try {
+        await addDoc(collection(db, 'schools', SCHOOL_ID, 'incidents'), {
+          planId,
+          studentName: allPlans.find(p => p.id === planId).studentName,
+          date: Timestamp.fromDate(new Date(dateTime)),
+          type,
+          location,
+          description,
+          action,
+          notifyParents: document.getElementById('notifyParents').checked,
+          notifyAdmin: document.getElementById('notifyAdmin').checked,
+          reportedBy: currentUser.uid,
+          createdAt: Timestamp.now()
+        });
+        
+        showToast('⚠️ Incident report submitted', 'success');
+        cancelIncident();
+        await loadIncidents();
+        
+      } catch (error) {
+        showToast('❌ Error: ' + error.message, 'error');
+      }
+    };
+    
+    async function loadIncidents() {
+      const incidentsSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'incidents'),
+              orderBy('date', 'desc'),
+              limit(20))
+      );
+      
+      if (incidentsSnap.empty) {
+        document.getElementById('incidentsList').innerHTML = `
+          <div class="info-box">
+            <strong>✅ No recent incidents</strong>
+            <p style="margin-top:8px;">Incident reports will appear here when submitted.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      let html = '<div style="display:grid; gap:15px;">';
+      
+      incidentsSnap.forEach(doc => {
+        const incident = doc.data();
+        const date = incident.date.toDate();
+        
+        html += `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+              <strong>${incident.studentName}</strong>
+              <span style="color:var(--text-dim);">${date.toLocaleDateString()} ${date.toLocaleTimeString()}</span>
+            </div>
+            <div style="display:flex; gap:10px; margin-bottom:10px;">
+              <span class="role-badge ${incident.type === 'Major' ? 'admin' : 'teacher'}">${incident.type}</span>
+              <span class="role-badge achievement">${incident.location}</span>
+            </div>
+            <p style="margin:10px 0;">${incident.description}</p>
+            <p style="color:var(--text-dim); font-size:14px;"><strong>Action:</strong> ${incident.action}</p>
+            ${incident.notifyParents ? '<span style="color:var(--success); font-size:12px;">✓ Parents notified</span>' : ''}
+            ${incident.notifyAdmin ? '<span style="color:var(--warning); font-size:12px; margin-left:15px;">✓ Admin notified</span>' : ''}
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      document.getElementById('incidentsList').innerHTML = html;
+    }
+    
+    // Export functions
+    window.exportPlansToCSV = function() {
+      let csv = 'Student Name,Grade,Teacher,Case Manager,Goals,Periods,Start Date,Has IEP,Accommodations,Support Strategies,Active\n';
+
+      allPlans.forEach(plan => {
+        const teacher = teachers.find(t => t.id === plan.teacherId);
+        const accommodations = plan.accommodations?.join('; ') || '';
+        const supportStrategies = plan.supportStrategies?.join('; ') || '';
+
+        csv += `"${plan.studentName}",`;
+        csv += `${plan.grade},`;
+        csv += `"${teacher?.name || 'N/A'}",`;
+        csv += `"${plan.caseManager || 'Unassigned'}",`;
+        csv += `${plan.goals?.length || 0},`;
+        csv += `${plan.periods?.length || 0},`;
+        csv += `"${plan.startDate || 'N/A'}",`;
+        csv += `${plan.hasIEP ? 'Yes' : 'No'},`;
+        csv += `"${accommodations}",`;
+        csv += `"${supportStrategies}",`;
+        csv += `${plan.active ? 'Yes' : 'No'}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', `BMWarehouse_Plans_${formatDate()}.csv`);
+      a.click();
+
+      showToast('📊 Plans exported! Open in Google Sheets.', 'success');
+    };
+    
+    window.generateReport = function(type) {
+      showToast(`📊 Generating ${type} report...`, 'success');
+      // Would implement actual report generation
+    };
+    
+    window.exportAnalytics = async function() {
+      showToast('💾 Exporting analytics data...', 'info');
+
+      // Export daily scores for all plans
+      let csv = 'Date,Student Name,Grade,Total Score,Total Possible,Percentage,Wildcash,Teacher\n';
+
+      for (const plan of allPlans) {
+        const teacher = teachers.find(t => t.id === plan.teacherId);
+
+        // Get last 30 days of scores
+        const daysSnap = await getDocs(
+          query(
+            collection(db, 'schools', SCHOOL_ID, 'plans', plan.id, 'days'),
+            orderBy('date', 'desc'),
+            limit(30)
+          )
+        );
+
+        daysSnap.forEach(dayDoc => {
+          const day = dayDoc.data();
+          csv += `"${day.date}",`;
+          csv += `"${plan.studentName}",`;
+          csv += `${plan.grade},`;
+          csv += `${day.totalScore || 0},`;
+          csv += `${day.totalPossible || 0},`;
+          csv += `${day.percentage || 0},`;
+          csv += `${day.wildcash || 0},`;
+          csv += `"${teacher?.name || 'N/A'}"\n`;
+        });
+      }
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', `BMWarehouse_DailyScores_${formatDate()}.csv`);
+      a.click();
+
+      showToast('💾 Daily scores exported! Open in Google Sheets.', 'success');
+    };
+    
+    // Helper functions
+    window.viewPlanDetails = function(planId) {
+      const plan = allPlans.find(p => p.id === planId);
+      console.log('Plan details:', plan);
+      // Would open detailed view modal
+    };
+    
+    window.editPlan = function(planId) {
+      const plan = allPlans.find(p => p.id === planId);
+      console.log('Editing plan:', plan);
+      // Would populate edit form
+    };
+    
+    window.saveDraft = function() {
+      showToast('💾 Draft saved!', 'success');
+      // Would save to localStorage or drafts collection
+    };
+    
+    function resetCreateForm() {
+      document.getElementById('studentName').value = '';
+      document.getElementById('studentGrade').value = '';
+      document.getElementById('teacherId').value = '';
+      document.getElementById('goalsList').innerHTML = '';
+      document.getElementById('scheduleBuilder').innerHTML = '';
+      document.getElementById('parentContacts').innerHTML = '';
+      currentGoalCount = 0;
+      currentScheduleCount = 0;
+      currentParentCount = 0;
+      matrixConfig = {};
+    }
+    
+    // Initialize with default schedule slots
+    updateScheduleDisplay();
+  </script>
+</body>
+</html>

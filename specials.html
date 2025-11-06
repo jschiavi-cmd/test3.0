@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Specials Teacher - BMWarehouse</title>
+  <link rel="stylesheet" href="/styles/ui.css">
+  <script type="importmap">
+  {"imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+  }}
+  </script>
+</head>
+<body>
+  <div style="max-width:1600px; margin:0 auto; padding:30px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:15px;">
+      <h1>ðŸŽ¨ Specials Teacher</h1>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button onclick="location.href='/'" class="secondary">ðŸ  Home</button>
+        <button onclick="saveAllScores()" style="background:linear-gradient(135deg, #00d4ff 0%, #00ffc8 100%); color:#000;">ðŸ’¾ Save All</button>
+        <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" class="error">ðŸšª Logout</button>
+      </div>
+    </div>
+    
+    <!-- Day Selector -->
+    <div class="card" style="margin-bottom:20px;">
+      <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+        <h3 style="margin:0;">ðŸ“… Select Today's Day:</h3>
+        <div style="display:flex; gap:10px;">
+          <button class="tab active" onclick="selectDay('A')" id="day-A">A Day</button>
+          <button class="tab" onclick="selectDay('B')" id="day-B">B Day</button>
+          <button class="tab" onclick="selectDay('C')" id="day-C">C Day</button>
+          <button class="tab" onclick="selectDay('D')" id="day-D">D Day</button>
+          <button class="tab" onclick="selectDay('E')" id="day-E">E Day</button>
+        </div>
+        <div style="margin-left:auto;">
+          <strong>Date:</strong> <span id="todayDate"></span>
+        </div>
+      </div>
+    </div>
+    
+    <div id="scoringArea">
+      <div class="spinner"></div>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { app, SCHOOL_ID, formatDate, showToast } from '/scripts/firebase-config.js';
+    import { getAuth, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, collection, doc, getDocs, getDoc, setDoc, query, where } from 'firebase/firestore';
+    
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    
+    let currentUser = null;
+    let currentDay = 'A';
+    let todayDate = formatDate();
+    let studentPlans = [];
+    let mySpecialsSubject = ''; // Will be set based on teacher
+    
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+      currentUser = user;
+      
+      const userDoc = await getDoc(doc(db, 'schools', SCHOOL_ID, 'users', user.uid));
+      const userData = userDoc.data();
+      if (!userData?.roles?.includes('specials') && !userData?.roles?.includes('admin')) {
+        alert('Access denied: Specials teacher role required');
+        window.location.href = '/';
+        return;
+      }
+      
+      // Get teacher's specials subject from their profile (should be added in admin)
+      mySpecialsSubject = userData.specialsSubject || 'Specials'; // e.g., "Art", "Music", "PE"
+      
+      document.getElementById('todayDate').textContent = new Date().toLocaleDateString();
+      
+      await loadStudentPlans();
+      renderStudents();
+    });
+    
+    window.selectDay = function(day) {
+      currentDay = day;
+      
+      // Update active state
+      ['A', 'B', 'C', 'D', 'E'].forEach(d => {
+        document.getElementById(`day-${d}`).classList.remove('active');
+      });
+      document.getElementById(`day-${day}`).classList.add('active');
+      
+      renderStudents();
+    };
+    
+    async function loadStudentPlans() {
+      const plansSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'plans'), where('active', '==', true))
+      );
+      
+      studentPlans = [];
+      for (const planDoc of plansSnap.docs) {
+        const plan = planDoc.data();
+        
+        // Check if this student has my specials in their schedule
+        const myPeriods = plan.schedule.filter(s => 
+          s.teacher === 'specials' && s.subject.toLowerCase().includes(mySpecialsSubject.toLowerCase())
+        );
+        
+        if (myPeriods.length > 0) {
+          // Load today's scores
+          const dayDoc = await getDoc(
+            doc(db, 'schools', SCHOOL_ID, 'plans', planDoc.id, 'days', todayDate)
+          );
+          
+          const dayData = dayDoc.exists() ? dayDoc.data() : { scores: {} };
+          
+          studentPlans.push({
+            id: planDoc.id,
+            ...plan,
+            myPeriods,
+            todayScores: dayData.scores || {}
+          });
+        }
+      }
+      
+      // Sort by grade for rotation order
+      studentPlans.sort((a, b) => a.grade - b.grade);
+    }
+    
+    function renderStudents() {
+      if (studentPlans.length === 0) {
+        document.getElementById('scoringArea').innerHTML = `
+          <div class="info-box">
+            <strong>ðŸ“‹ No students for ${mySpecialsSubject}</strong>
+            <p style="margin-top:8px;">Students with plans that include ${mySpecialsSubject} will appear here.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      // Filter students by current day (if using A-E rotation)
+      const studentsForToday = studentPlans.filter(plan => {
+        // Check if any of their specials periods are on this day
+        // (This would need more sophisticated logic based on actual rotation schedule)
+        return true; // For now, show all students
+      });
+      
+      let html = '<h2>Students in Rotation Order</h2>';
+      html += '<div style="display:grid; gap:20px; margin-top:20px;">';
+      
+      studentsForToday.forEach((plan, planIndex) => {
+        // Find my period in their schedule
+        const myPeriod = plan.myPeriods[0]; // Use first matching period
+        const periodKey = myPeriod.subject;
+        
+        html += `
+          <div class="score-matrix">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+              <div>
+                <h3 style="margin:0; color:var(--primary);">${plan.studentName}</h3>
+                <p style="margin:5px 0 0 0; color:var(--text-dim);">
+                  Grade ${plan.grade} â€¢ ${mySpecialsSubject}
+                </p>
+              </div>
+              <button onclick="fillStudent2s(${planIndex})" class="secondary" style="padding:8px 16px;">âœ¨ All 2s</button>
+            </div>
+            
+            <div style="display:grid; gap:12px;">
+        `;
+        
+        plan.goals.forEach((goal, goalIndex) => {
+          // Check matrix config for this cell's type
+          const cellType = plan.matrixConfig?.[periodKey]?.[goal] || '0-2';
+          const scoreKey = `${periodKey}-${goalIndex}`;
+          const currentScore = plan.todayScores[scoreKey];
+          
+          html += `
+            <div style="padding:15px; background:var(--bg-dark); border-radius:var(--radius-sm); border:1px solid var(--border);">
+              <div style="margin-bottom:10px;">
+                <strong style="font-size:15px;">${goal}</strong>
+              </div>
+              <div style="display:flex; gap:8px; justify-content:center;">
+          `;
+          
+          if (cellType === '0-2') {
+            [0, 1, 2].forEach(score => {
+              html += `<button class="score-btn ${currentScore === score ? 'active' : ''}" 
+                         onclick="setScore(${planIndex}, '${scoreKey}', ${score})">${score}</button>`;
+            });
+          } else {
+            html += `
+              <button class="score-btn ${currentScore === 2 ? 'active' : ''}" 
+                      onclick="setScore(${planIndex}, '${scoreKey}', 2)" style="width:120px;">âœ“ Met</button>
+              <button class="score-btn ${currentScore === 0 ? 'active' : ''}" 
+                      onclick="setScore(${planIndex}, '${scoreKey}', 0)" style="width:120px;">âœ— Not Met</button>
+            `;
+          }
+          
+          html += `
+              </div>
+            </div>
+          `;
+        });
+        
+        // Comment box
+        html += `
+            </div>
+            <div style="margin-top:15px;">
+              <label>Optional Comment</label>
+              <textarea id="comment-${planIndex}" rows="2" placeholder="Additional notes...">${plan.todayScores[`${periodKey}-comment`] || ''}</textarea>
+            </div>
+          </div>
+        `;
+      });
+      
+      html += '</div>';
+      document.getElementById('scoringArea').innerHTML = html;
+    }
+    
+    window.setScore = function(planIndex, scoreKey, score) {
+      studentPlans[planIndex].todayScores[scoreKey] = score;
+      renderStudents();
+    };
+    
+    window.fillStudent2s = function(planIndex) {
+      const plan = studentPlans[planIndex];
+      const myPeriod = plan.myPeriods[0];
+      const periodKey = myPeriod.subject;
+      
+      plan.goals.forEach((goal, goalIndex) => {
+        const scoreKey = `${periodKey}-${goalIndex}`;
+        plan.todayScores[scoreKey] = 2;
+      });
+      
+      renderStudents();
+      showToast(`âœ¨ All 2s for ${plan.studentName}`, 'success');
+    };
+    
+    window.saveAllScores = async function() {
+      let saveCount = 0;
+      
+      for (const plan of studentPlans) {
+        const myPeriod = plan.myPeriods[0];
+        const periodKey = myPeriod.subject;
+        
+        // Add comment if provided
+        const commentBox = document.getElementById(`comment-${studentPlans.indexOf(plan)}`);
+        if (commentBox && commentBox.value) {
+          plan.todayScores[`${periodKey}-comment`] = commentBox.value;
+        }
+        
+        try {
+          await setDoc(
+            doc(db, 'schools', SCHOOL_ID, 'plans', plan.id, 'days', todayDate),
+            {
+              date: todayDate,
+              scores: plan.todayScores,
+              specialsTeacherId: currentUser.uid,
+              specialsSubject: mySpecialsSubject,
+              updatedAt: new Date()
+            },
+            { merge: true }
+          );
+          
+          saveCount++;
+        } catch (error) {
+          console.error('Error saving:', error);
+        }
+      }
+      
+      showToast(`ðŸ’¾ Saved ${saveCount} student${saveCount !== 1 ? 's' : ''}!`, 'success');
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+# 🚀 QUICK START - TEST IN 60 SECONDS
+
+## Step 1: Start Server (Pick ONE)
+
+### Option A - If you have Node.js:
+```
+node server.js
+```
+
+### Option B - If you have Python:
+```
+python3 -m http.server 8080
+```
+
+### Option C - Windows Users:
+```
+Double-click start.bat
+```
+
+### Option D - Mac/Linux Users:
+```
+./start.sh
+```
+
+## Step 2: Open Browser
+Go to: **http://localhost:8080**
+
+## Step 3: Create Test Admin
+1. Open new tab: https://console.firebase.google.com/project/rileylps-35ac8/authentication
+2. Click "Add User"
+   - Email: admin@test.com
+   - Password: Test123!
+3. Copy the UID shown
+4. Go to: https://console.firebase.google.com/project/rileylps-35ac8/firestore
+5. Create document at path: `schools/riley-upper/users/[PASTE-UID]`
+6. Add fields:
+   - email: "admin@test.com"
+   - name: "Test Admin"  
+   - roles: ["admin"]
+   - active: true
+
+## Step 4: Login & Test
+1. Go back to http://localhost:8080
+2. Login with admin@test.com / Test123!
+3. You're in! Start testing features
+
+## 🎯 Key Features to Test
+
+1. **Admin Panel** - Create users and configure settings
+2. **Achievement Enhanced** - Create behavior plans with templates
+3. **Teacher Dashboard** - Score students daily
+4. **Parent Portal** - View student progress
+5. **Incident Tracking** - Report and track incidents
+6. **Analytics** - View system statistics
+
+## 📱 When Ready to Deploy
+
+```bash
+# Install Firebase tools (one time)
+npm install -g firebase-tools
+
+# Login to Firebase
+firebase login
+
+# Deploy to production
+firebase deploy
+
+# Your site is live at:
+# https://rileylps-35ac8.web.app
+```
+
+---
+**That's it! You're testing locally in under a minute with ZERO cost!**

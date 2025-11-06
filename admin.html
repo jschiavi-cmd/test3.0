@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Control - BMWarehouse</title>
+  <link rel="stylesheet" href="/styles/ui.css">
+  <script type="importmap">
+  {"imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
+    "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
+    "firebase/firestore": "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"
+  }}
+  </script>
+</head>
+<body>
+  <div style="max-width:1400px; margin:0 auto; padding:30px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px; flex-wrap:wrap; gap:15px;">
+      <h1>ðŸ”§ Admin Control</h1>
+      <div style="display:flex; gap:10px;">
+        <button onclick="location.href='/'" class="secondary">ðŸ  Home</button>
+        <button onclick="firebase.auth().signOut().then(() => location.href='/login.html')" class="error">ðŸšª Logout</button>
+      </div>
+    </div>
+    
+    <div class="tabs">
+      <div class="tab active" onclick="showTab('staff')">ðŸ‘¥ Staff Setup</div>
+      <div class="tab" onclick="showTab('school')">ðŸ« School Setup</div>
+      <div class="tab" onclick="showTab('students')">ðŸ“š Students</div>
+      <div class="tab" onclick="showTab('teams')">ðŸ¤ Teacher Teams</div>
+      <div class="tab" onclick="showTab('export')">ðŸ"Š Export/Audit</div>
+      <div class="tab" onclick="showTab('data')">ðŸŽ² Test Data</div>
+    </div>
+
+    <!-- STAFF SETUP TAB -->
+    <div id="tab-staff" class="tab-content active">
+      <h2>Staff Management</h2>
+      
+      <div class="warning-box">
+        <strong>âš ï¸ Important:</strong> Staff must first be created in Firebase Authentication Console. 
+        <a href="https://console.firebase.google.com/project/rileylps-35ac8/authentication/users" target="_blank" style="color:var(--primary);">Click here to open Firebase Console</a>
+        <p style="margin-top:8px; font-size:14px;">After creating the user in Firebase Auth, come back here to assign their roles.</p>
+      </div>
+      
+      <div class="card" style="margin-top:20px;">
+        <h3>Add Staff Member</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>Firebase User UID</label>
+            <input id="staffUid" placeholder="Paste UID from Firebase Auth">
+          </div>
+          <div>
+            <label>Email</label>
+            <input id="staffEmail" type="email" placeholder="teacher@school.org">
+          </div>
+          <div>
+            <label>Full Name</label>
+            <input id="staffName" placeholder="Jane Doe">
+          </div>
+        </div>
+        
+        <div style="margin-top:20px;">
+          <label style="margin-bottom:12px; display:block;">Role Assignment</label>
+          <div style="display:flex; gap:20px; flex-wrap:wrap;">
+            <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" value="admin" class="staffRole">
+              <span class="role-badge admin">ðŸ”§ Admin</span>
+            </label>
+            <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" value="teacher" class="staffRole">
+              <span class="role-badge teacher">ðŸ“š Classroom Teacher</span>
+            </label>
+            <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" value="specials" class="staffRole">
+              <span class="role-badge specials">ðŸŽ¨ Specials Teacher</span>
+            </label>
+            <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" value="achievement" class="staffRole">
+              <span class="role-badge achievement">ðŸŽ¯ Achievement Team</span>
+            </label>
+          </div>
+        </div>
+        
+        <button onclick="addStaff()" style="margin-top:20px;">âœ… Add Staff Member</button>
+      </div>
+      
+      <h3 style="margin-top:40px;">Current Staff</h3>
+      <div id="staffList">
+        <div class="spinner"></div>
+      </div>
+    </div>
+    
+    <!-- SCHOOL SETUP TAB -->
+    <div id="tab-school" class="tab-content">
+      <h2>School Configuration</h2>
+      
+      <div class="card">
+        <h3>Basic Information</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:15px;">
+          <div>
+            <label>School Name</label>
+            <input id="schoolName" placeholder="Riley Upper Elementary">
+          </div>
+          <div>
+            <label>Logo URL (optional)</label>
+            <input id="schoolLogo" placeholder="https://example.com/logo.png">
+          </div>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:20px;">
+        <h3>Schedule Type</h3>
+        <div style="display:flex; gap:20px; margin-top:15px; flex-wrap:wrap;">
+          <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:10px;">
+            <input type="radio" name="scheduleType" value="ae" checked>
+            <span>ðŸ”„ A-E Day Rotation</span>
+          </label>
+          <label style="text-transform:none; font-weight:normal; display:flex; align-items:center; gap:10px;">
+            <input type="radio" name="scheduleType" value="mf">
+            <span>ðŸ“… Monday-Friday</span>
+          </label>
+        </div>
+      </div>
+      
+      <div class="card" style="margin-top:20px;">
+        <h3>Color Theme</h3>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:15px; margin-top:15px;">
+          <label style="text-transform:none; font-weight:normal;">
+            <input type="radio" name="colorTheme" value="blue" checked>
+            <div style="padding:20px; background:#00d4ff; border-radius:8px; margin-top:8px; color:#000; font-weight:600;">ðŸ’™ Blue/Teal (Current)</div>
+          </label>
+          <label style="text-transform:none; font-weight:normal;">
+            <input type="radio" name="colorTheme" value="green">
+            <div style="padding:20px; background:#00ff88; border-radius:8px; margin-top:8px; color:#000; font-weight:600;">ðŸ’š Green</div>
+          </label>
+          <label style="text-transform:none; font-weight:normal;">
+            <input type="radio" name="colorTheme" value="purple">
+            <div style="padding:20px; background:#a855f7; border-radius:8px; margin-top:8px; color:#fff; font-weight:600;">ðŸ’œ Purple</div>
+          </label>
+          <label style="text-transform:none; font-weight:normal;">
+            <input type="radio" name="colorTheme" value="red">
+            <div style="padding:20px; background:#ff4757; border-radius:8px; margin-top:8px; color:#fff; font-weight:600;">â¤ï¸ Red</div>
+          </label>
+        </div>
+      </div>
+      
+      <button onclick="saveSchoolConfig()" style="margin-top:20px;" class="success">ðŸ’¾ Save School Configuration</button>
+    </div>
+    
+    <!-- STUDENTS TAB -->
+    <div id="tab-students" class="tab-content">
+      <h2>Student Management</h2>
+      
+      <div class="card">
+        <h3>Add Student</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:15px; margin-top:15px;">
+          <div>
+            <label>First Name</label>
+            <input id="firstName" placeholder="John">
+          </div>
+          <div>
+            <label>Last Name</label>
+            <input id="lastName" placeholder="Doe">
+          </div>
+          <div>
+            <label>Grade</label>
+            <input id="grade" type="number" placeholder="5" min="1" max="12">
+          </div>
+          <div>
+            <label>Parent Email</label>
+            <input id="parentEmail" type="email" placeholder="parent@example.com">
+          </div>
+        </div>
+        <button onclick="addStudent()" style="margin-top:15px;">âž• Add Student</button>
+      </div>
+      
+      <h3 style="margin-top:40px;">All Students</h3>
+      <div id="studentsList">
+        <div class="spinner"></div>
+      </div>
+    </div>
+
+    <!-- TEACHER TEAMS TAB -->
+    <div id="tab-teams" class="tab-content">
+      <h2>Teacher Teams</h2>
+
+      <div class="card">
+        <h3>Create Team</h3>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:15px; margin-top:15px;">
+          <div>
+            <label>Team Name</label>
+            <input id="teamName" placeholder="Grade 5 Team">
+          </div>
+          <div>
+            <label>Team Type</label>
+            <select id="teamType">
+              <option value="grade">Grade Level</option>
+              <option value="subject">Subject Area</option>
+              <option value="special">Special Program</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div style="align-self:end;">
+            <button onclick="createTeam()">âž• Create Team</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:40px;">Existing Teams</h3>
+      <div id="teamsList">
+        <div class="spinner"></div>
+      </div>
+    </div>
+
+    <!-- EXPORT/AUDIT TAB -->
+    <div id="tab-export" class="tab-content">
+      <h2>Export Data & Audit Logs</h2>
+
+      <div class="card">
+        <h3>ðŸ"Š Export to Google Sheets</h3>
+        <p style="color:var(--text-dim); margin:15px 0;">Export data as CSV files that can be opened directly in Google Sheets.</p>
+        <div style="display:flex; gap:15px; flex-wrap:wrap; margin-top:15px;">
+          <button onclick="exportAllStudents()">ðŸ'¥ Export Students</button>
+          <button onclick="exportAllPlans()">ðŸ"‹ Export Plans</button>
+          <button onclick="exportAllScores()">ðŸ"Š Export Daily Scores</button>
+          <button onclick="exportAccessLogs()">ðŸ"' Export Access Logs</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h3>ðŸ"' Access Logs (FERPA Audit Trail)</h3>
+        <p style="color:var(--text-dim); margin:15px 0;">View recent parent portal access for compliance auditing.</p>
+        <button onclick="loadAccessLogs()" style="margin-bottom:15px;">ðŸ"„ Refresh Logs</button>
+        <div id="accessLogsList">
+          <p style="color:var(--text-dim);">Click "Refresh Logs" to load recent access history.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h3>ðŸ'¾ Automated Backups</h3>
+        <p style="color:var(--text-dim); margin:15px 0;">Set up Google Apps Script for automated weekly backups to Google Sheets.</p>
+        <button onclick="showBackupInstructions()" class="secondary">ðŸ"– View Setup Instructions</button>
+      </div>
+    </div>
+
+    <!-- TEST DATA TAB -->
+    <div id="tab-data" class="tab-content">
+      <h2>Test Data Management</h2>
+      
+      <div class="card">
+        <h3>ðŸŽ² Generate Random Test Data</h3>
+        <p style="color:var(--text-dim); margin:15px 0;">This will create fake students and behavior plans for testing purposes.</p>
+        <button onclick="generateTestData()" class="warning">ðŸŽ² Generate 10 Test Students</button>
+      </div>
+      
+      <div class="card" style="margin-top:20px;">
+        <h3>ðŸ—‘ï¸ Delete All Test Data</h3>
+        <p style="color:var(--text-dim); margin:15px 0;">This will delete all students with "Test" in their name and their associated plans.</p>
+        <button onclick="deleteTestData()" class="error">ðŸ—‘ï¸ Delete Test Data</button>
+      </div>
+      
+      <div class="card" style="margin-top:20px;">
+        <h3>âš ï¸ DANGER ZONE</h3>
+        <p style="color:var(--error); margin:15px 0; font-weight:600;">These actions cannot be undone!</p>
+        <button onclick="deleteAllStudents()" class="error" style="background:#ff0000;">ðŸš¨ Delete ALL Students</button>
+        <button onclick="deleteAllPlans()" class="error" style="background:#ff0000; margin-left:10px;">ðŸš¨ Delete ALL Plans</button>
+      </div>
+    </div>
+  </div>
+  
+  <script type="module">
+    import { app, SCHOOL_ID, showToast } from '/scripts/firebase-config.js';
+    import { getAuth, onAuthStateChanged } from 'firebase/auth';
+    import { getFirestore, collection, doc, addDoc, getDocs, getDoc, setDoc, deleteDoc, query, where, orderBy, writeBatch } from 'firebase/firestore';
+    
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let currentUser = null;
+    
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/login.html';
+        return;
+      }
+      currentUser = user;
+      
+      const userDoc = await getDoc(doc(db, 'schools', SCHOOL_ID, 'users', user.uid));
+      const userData = userDoc.data();
+      if (!userData?.roles?.includes('admin')) {
+        alert('Access denied: Admin role required');
+        window.location.href = '/';
+        return;
+      }
+      
+      loadStaff();
+      loadSchoolConfig();
+      loadStudents();
+    });
+    
+    window.showTab = function(tabName) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      event.target.classList.add('active');
+      document.getElementById('tab-' + tabName).classList.add('active');
+
+      // Load data for specific tabs
+      if (tabName === 'teams') {
+        loadTeams();
+      } else if (tabName === 'export') {
+        // Access logs load on button click
+      }
+    };
+    
+    // STAFF MANAGEMENT
+    async function loadStaff() {
+      const usersSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'users'));
+      
+      let html = '<table><thead><tr><th>Name</th><th>Email</th><th>Roles</th><th>Status</th></tr></thead><tbody>';
+      
+      usersSnap.forEach(doc => {
+        const u = doc.data();
+        html += `<tr>
+          <td><strong>${u.name}</strong></td>
+          <td>${u.email}</td>
+          <td>
+            ${(u.roles || []).map(r => `<span class="role-badge ${r}">${r}</span>`).join(' ')}
+          </td>
+          <td style="color:${u.active ? 'var(--success)' : 'var(--error)'}">
+            ${u.active ? 'âœ… Active' : 'âŒ Inactive'}
+          </td>
+        </tr>`;
+      });
+      
+      html += '</tbody></table>';
+      document.getElementById('staffList').innerHTML = html;
+    }
+    
+    window.addStaff = async function() {
+      const uid = document.getElementById('staffUid').value.trim();
+      const email = document.getElementById('staffEmail').value.trim();
+      const name = document.getElementById('staffName').value.trim();
+      
+      const roles = [];
+      document.querySelectorAll('.staffRole:checked').forEach(cb => roles.push(cb.value));
+      
+      if (!uid || !email || !name) {
+        alert('Please fill in UID, email, and name');
+        return;
+      }
+      
+      if (roles.length === 0) {
+        alert('Please select at least one role');
+        return;
+      }
+      
+      try {
+        await setDoc(doc(db, 'schools', SCHOOL_ID, 'users', uid), {
+          email,
+          name,
+          roles,
+          schoolId: SCHOOL_ID,
+          active: true,
+          createdAt: new Date(),
+          createdBy: currentUser.uid
+        });
+        
+        showToast(`âœ… ${name} added as ${roles.join(', ')}`, 'success');
+        
+        document.getElementById('staffUid').value = '';
+        document.getElementById('staffEmail').value = '';
+        document.getElementById('staffName').value = '';
+        document.querySelectorAll('.staffRole').forEach(cb => cb.checked = false);
+        
+        loadStaff();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    // SCHOOL CONFIG
+    async function loadSchoolConfig() {
+      const configDoc = await getDoc(doc(db, 'schools', SCHOOL_ID));
+      const config = configDoc.data() || {};
+      
+      if (config.schoolName) document.getElementById('schoolName').value = config.schoolName;
+      if (config.logoUrl) document.getElementById('schoolLogo').value = config.logoUrl;
+      if (config.scheduleType) document.querySelector(`input[name="scheduleType"][value="${config.scheduleType}"]`).checked = true;
+      if (config.colorTheme) document.querySelector(`input[name="colorTheme"][value="${config.colorTheme}"]`).checked = true;
+    }
+    
+    window.saveSchoolConfig = async function() {
+      const schoolName = document.getElementById('schoolName').value.trim();
+      const logoUrl = document.getElementById('schoolLogo').value.trim();
+      const scheduleType = document.querySelector('input[name="scheduleType"]:checked').value;
+      const colorTheme = document.querySelector('input[name="colorTheme"]:checked').value;
+      
+      if (!schoolName) {
+        alert('Please enter a school name');
+        return;
+      }
+      
+      try {
+        await setDoc(doc(db, 'schools', SCHOOL_ID), {
+          schoolName,
+          logoUrl: logoUrl || null,
+          scheduleType,
+          colorTheme,
+          updatedAt: new Date(),
+          updatedBy: currentUser.uid
+        }, { merge: true });
+        
+        showToast('âœ… School configuration saved!', 'success');
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    // STUDENTS
+    async function loadStudents() {
+      const studentsSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'students'), orderBy('lastName'))
+      );
+      
+      let html = '<table><thead><tr><th>Name</th><th>Grade</th><th>Parent Email</th><th>Status</th></tr></thead><tbody>';
+      
+      studentsSnap.forEach(doc => {
+        const s = doc.data();
+        html += `<tr>
+          <td><strong>${s.firstName} ${s.lastName}</strong></td>
+          <td>${s.grade}</td>
+          <td>${s.parentEmail || 'â€”'}</td>
+          <td style="color:${s.active ? 'var(--success)' : 'var(--error)'}">
+            ${s.active ? 'âœ… Active' : 'âŒ Inactive'}
+          </td>
+        </tr>`;
+      });
+      
+      html += '</tbody></table>';
+      document.getElementById('studentsList').innerHTML = html;
+    }
+    
+    window.addStudent = async function() {
+      const firstName = document.getElementById('firstName').value.trim();
+      const lastName = document.getElementById('lastName').value.trim();
+      const grade = parseInt(document.getElementById('grade').value);
+      const parentEmail = document.getElementById('parentEmail').value.trim();
+      
+      if (!firstName || !lastName || !grade) {
+        alert('Please enter first name, last name, and grade');
+        return;
+      }
+      
+      try {
+        await addDoc(collection(db, 'schools', SCHOOL_ID, 'students'), {
+          firstName,
+          lastName,
+          name: `${firstName} ${lastName}`,
+          grade,
+          parentEmail: parentEmail || null,
+          active: true,
+          createdAt: new Date(),
+          createdBy: currentUser.uid
+        });
+        
+        showToast(`âœ… ${firstName} ${lastName} added!`, 'success');
+        
+        document.getElementById('firstName').value = '';
+        document.getElementById('lastName').value = '';
+        document.getElementById('grade').value = '';
+        document.getElementById('parentEmail').value = '';
+        
+        loadStudents();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    // TEST DATA
+    window.generateTestData = async function() {
+      if (!confirm('Generate 10 test students?')) return;
+      
+      const firstNames = ['Alex', 'Jordan', 'Morgan', 'Casey', 'Riley', 'Taylor', 'Cameron', 'Quinn', 'Avery', 'Skylar'];
+      const lastNames = ['Test-Smith', 'Test-Johnson', 'Test-Williams', 'Test-Brown', 'Test-Jones', 'Test-Garcia', 'Test-Miller', 'Test-Davis', 'Test-Rodriguez', 'Test-Martinez'];
+      
+      try {
+        for (let i = 0; i < 10; i++) {
+          await addDoc(collection(db, 'schools', SCHOOL_ID, 'students'), {
+            firstName: firstNames[i],
+            lastName: lastNames[i],
+            name: `${firstNames[i]} ${lastNames[i]}`,
+            grade: Math.floor(Math.random() * 5) + 3, // Grades 3-7
+            parentEmail: `test${i}@example.com`,
+            active: true,
+            createdAt: new Date(),
+            createdBy: currentUser.uid
+          });
+        }
+        
+        showToast('âœ… Generated 10 test students!', 'success');
+        loadStudents();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    window.deleteTestData = async function() {
+      if (!confirm('Delete all test students (with "Test" in name)?')) return;
+      
+      try {
+        const studentsSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'students'));
+        const batch = writeBatch(db);
+        let count = 0;
+        
+        studentsSnap.forEach(doc => {
+          const s = doc.data();
+          if (s.lastName.includes('Test')) {
+            batch.delete(doc.ref);
+            count++;
+          }
+        });
+        
+        await batch.commit();
+        showToast(`âœ… Deleted ${count} test students`, 'success');
+        loadStudents();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    window.deleteAllStudents = async function() {
+      if (!confirm('âš ï¸ DELETE ALL STUDENTS? This cannot be undone!')) return;
+      if (!confirm('Are you ABSOLUTELY SURE? Type "DELETE" in the next prompt')) return;
+      const confirmation = prompt('Type DELETE to confirm:');
+      if (confirmation !== 'DELETE') {
+        alert('Cancelled');
+        return;
+      }
+      
+      try {
+        const studentsSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'students'));
+        const batch = writeBatch(db);
+        
+        studentsSnap.forEach(doc => {
+          batch.delete(doc.ref);
+        });
+        
+        await batch.commit();
+        showToast('âœ… All students deleted', 'success');
+        loadStudents();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    window.deleteAllPlans = async function() {
+      if (!confirm('âš ï¸ DELETE ALL PLANS? This cannot be undone!')) return;
+      if (!confirm('Are you ABSOLUTELY SURE? Type "DELETE" in the next prompt')) return;
+      const confirmation = prompt('Type DELETE to confirm:');
+      if (confirmation !== 'DELETE') {
+        alert('Cancelled');
+        return;
+      }
+      
+      try {
+        const plansSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'plans'));
+        const batch = writeBatch(db);
+        
+        plansSnap.forEach(doc => {
+          batch.delete(doc.ref);
+        });
+        
+        await batch.commit();
+        showToast('âœ… All plans deleted', 'success');
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+    
+    // TEACHER TEAMS FUNCTIONS
+    async function loadTeams() {
+      const teamsSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'teams'));
+
+      if (teamsSnap.empty) {
+        document.getElementById('teamsList').innerHTML = '<p style="color:var(--text-dim);">No teams created yet.</p>';
+        return;
+      }
+
+      let html = '<div style="display:grid; gap:20px;">';
+      teamsSnap.forEach(doc => {
+        const team = doc.data();
+        html += `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:start;">
+              <div>
+                <h3 style="margin:0;">${team.name}</h3>
+                <p style="color:var(--text-dim); margin:5px 0;">Type: ${team.type}</p>
+                <p style="margin-top:10px;"><strong>Members:</strong> ${team.members?.length || 0}</p>
+                ${team.members?.map(m => `<span class="role-badge teacher" style="margin-right:5px;">${m}</span>`).join('') || '<span style="color:var(--text-dim);">No members yet</span>'}
+              </div>
+              <button onclick="deleteTeam('${doc.id}')" class="error" style="padding:8px 16px;">ðŸ—'ï¸ Delete</button>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      document.getElementById('teamsList').innerHTML = html;
+    }
+
+    window.createTeam = async function() {
+      const teamName = document.getElementById('teamName').value.trim();
+      const teamType = document.getElementById('teamType').value;
+
+      if (!teamName) {
+        alert('Please enter a team name');
+        return;
+      }
+
+      try {
+        await addDoc(collection(db, 'schools', SCHOOL_ID, 'teams'), {
+          name: teamName,
+          type: teamType,
+          members: [],
+          createdAt: new Date(),
+          createdBy: currentUser.uid
+        });
+
+        showToast(`âœ… Team "${teamName}" created!`, 'success');
+        document.getElementById('teamName').value = '';
+        loadTeams();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+
+    window.deleteTeam = async function(teamId) {
+      if (!confirm('Delete this team? Members will not be deleted.')) return;
+
+      try {
+        await deleteDoc(doc(db, 'schools', SCHOOL_ID, 'teams', teamId));
+        showToast('âœ… Team deleted', 'success');
+        loadTeams();
+      } catch (error) {
+        showToast('âŒ Error: ' + error.message, 'error');
+      }
+    };
+
+    // EXPORT FUNCTIONS
+    window.exportAllStudents = async function() {
+      const studentsSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'students'));
+
+      let csv = 'First Name,Last Name,Grade,Parent Email,Active,Created At\n';
+      studentsSnap.forEach(doc => {
+        const s = doc.data();
+        csv += `"${s.firstName}","${s.lastName}",${s.grade},"${s.parentEmail || ''}",${s.active ? 'Yes' : 'No'},"${s.createdAt?.toDate().toLocaleDateString() || 'N/A'}"\n`;
+      });
+
+      downloadCSV(csv, `Students_${formatDate()}.csv`);
+      showToast('ðŸ'¥ Students exported!', 'success');
+    };
+
+    window.exportAllPlans = async function() {
+      const plansSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'plans'));
+
+      let csv = 'Student Name,Grade,Teacher ID,Case Manager,Goals,Periods,Has IEP,Active,Created At\n';
+      plansSnap.forEach(doc => {
+        const p = doc.data();
+        csv += `"${p.studentName}",${p.grade},"${p.teacherId || ''}","${p.caseManager || ''}",${p.goals?.length || 0},${p.periods?.length || 0},${p.hasIEP ? 'Yes' : 'No'},${p.active ? 'Yes' : 'No'},"${p.createdAt?.toDate().toLocaleDateString() || 'N/A'}"\n`;
+      });
+
+      downloadCSV(csv, `Plans_${formatDate()}.csv`);
+      showToast('ðŸ"‹ Plans exported!', 'success');
+    };
+
+    window.exportAllScores = async function() {
+      showToast('ðŸ"Š Exporting scores (may take a moment)...', 'info');
+
+      const plansSnap = await getDocs(collection(db, 'schools', SCHOOL_ID, 'plans'));
+
+      let csv = 'Plan ID,Student Name,Date,Total Score,Total Possible,Percentage,Wildcash\n';
+
+      for (const planDoc of plansSnap.docs) {
+        const plan = planDoc.data();
+        const daysSnap = await getDocs(
+          query(collection(db, 'schools', SCHOOL_ID, 'plans', planDoc.id, 'days'), orderBy('date', 'desc'), limit(90))
+        );
+
+        daysSnap.forEach(dayDoc => {
+          const day = dayDoc.data();
+          csv += `"${planDoc.id}","${plan.studentName}","${day.date}",${day.totalScore || 0},${day.totalPossible || 0},${day.percentage || 0},${day.wildcash || 0}\n`;
+        });
+      }
+
+      downloadCSV(csv, `DailyScores_${formatDate()}.csv`);
+      showToast('ðŸ"Š Daily scores exported!', 'success');
+    };
+
+    window.exportAccessLogs = async function() {
+      const logsSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'accessLogs'), orderBy('timestamp', 'desc'), limit(1000))
+      );
+
+      let csv = 'Timestamp,Token ID,Plan ID,Access Type,User Agent,Referrer\n';
+      logsSnap.forEach(doc => {
+        const log = doc.data();
+        csv += `"${log.timestamp?.toDate().toLocaleString() || 'N/A'}","${log.tokenId}","${log.planId}","${log.accessType}","${log.userAgent || ''}","${log.referrer || ''}"\n`;
+      });
+
+      downloadCSV(csv, `AccessLogs_${formatDate()}.csv`);
+      showToast('ðŸ"' Access logs exported!', 'success');
+    };
+
+    window.loadAccessLogs = async function() {
+      const logsSnap = await getDocs(
+        query(collection(db, 'schools', SCHOOL_ID, 'accessLogs'), orderBy('timestamp', 'desc'), limit(50))
+      );
+
+      if (logsSnap.empty) {
+        document.getElementById('accessLogsList').innerHTML = '<p style="color:var(--text-dim);">No access logs yet.</p>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>Timestamp</th><th>Plan ID</th><th>Token</th><th>User Agent</th></tr></thead><tbody>';
+      logsSnap.forEach(doc => {
+        const log = doc.data();
+        html += `<tr>
+          <td>${log.timestamp?.toDate().toLocaleString() || 'N/A'}</td>
+          <td>${log.planId}</td>
+          <td style="font-family:monospace; font-size:11px;">${log.tokenId.substring(0, 12)}...</td>
+          <td style="font-size:11px;">${log.userAgent?.substring(0, 50) || 'N/A'}...</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+
+      document.getElementById('accessLogsList').innerHTML = html;
+    };
+
+    window.showBackupInstructions = function() {
+      alert('Automated Backup Instructions:\n\n1. Open Google Sheets\n2. Create new spreadsheet: "BMWarehouse Backup"\n3. Tools → Script editor\n4. Paste the Apps Script code from docs\n5. Set trigger for weekly execution\n\nSee full instructions in DEPLOYMENT_GUIDE.md');
+    };
+
+    function downloadCSV(csv, filename) {
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', filename);
+      a.click();
+    }
+
+    function formatDate(date = new Date()) {
+      return date.toISOString().split('T')[0];
+    }
+
+    window.loadStaff = loadStaff;
+    window.loadStudents = loadStudents;
+    window.loadTeams = loadTeams;
+  </script>
+</body>
+</html>
